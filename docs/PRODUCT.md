@@ -19,7 +19,7 @@ every byte exportable.
 - Auto rest timer, routines/templates pre-filled from last session.
 - History: PRs, estimated 1RM, volume per exercise, weekly sets per muscle, muscle heatmap.
 - Progression hints (rule-based, from ALGORITHMS.md).
-- Session RPE prompt at the end of each workout.
+- Session RPE (CR-10) prompt ~30 min after each workout (notification), in-app fallback if missed.
 
 ### 3. Per-set physiological cost
 - For each set: HR rise, HR cost above pre-set baseline (%HRR·time), 60 s HR recovery,
@@ -32,7 +32,8 @@ every byte exportable.
 - Post-workout: time in zones, TRIMP, pace/splits, HR recovery.
 
 ### 5. Recovery / strain / sleep / trends
-- Daily strain (TRIMP-based, all workouts + optionally daily activity).
+- Daily strain = Banister TRIMP of all workouts (non-workout activity excluded for now).
+- Strength load (sRPE) shown as its own trend, not added to strain.
 - Acute vs chronic load (fitness-fatigue model).
 - Recovery from HRV + resting HR vs personal baselines, sleep as modifier.
 - Long-term trends: VO2 max, RHR, HRV, HR recovery, weight (if logged).
@@ -57,6 +58,8 @@ every byte exportable.
 - Watch complications: circular recovery gauge, rectangular recovery/strain/sleep, inline text,
   corner. Smart Stack support.
 - Interactive buttons (e.g. "✓ Creatine") via App Intents.
+- Widgets read a JSON snapshot in the App Group. Complications need a (minimal) Watch app that
+  receives the snapshot from the iPhone via WatchConnectivity — App Groups don't span devices.
 
 ### 9. Watch app (later phase)
 - Strength logger on wrist (tap set done → precise timestamps), runs HKWorkoutSession so HR is
@@ -75,6 +78,6 @@ every byte exportable.
 | 5 | Algorithms: TRIMP, daily strain, fitness-fatigue, HRV baseline, recovery (Python → Swift, fixtures pass) | Today screen shows real scores |
 | 6 | Per-set HR cost (matching Apple Workout HR to logged set timestamps) + sRPE | Set screen shows HR metrics |
 | 7 | Cardio builder + WorkoutKit + post-workout analysis | A custom interval session runs on my Watch |
-| 8 | Widgets + complications + interactive buttons | Recovery on my watch face |
-| 9 | Own Watch app: strength logger + HKWorkoutSession + WatchConnectivity | I log sets from my wrist |
+| 8 | Widgets + minimal Watch app (WatchConnectivity snapshot receiver) + complications + interactive buttons | Recovery on my watch face |
+| 9 | Full Watch app: strength logger + HKWorkoutSession + Watch→iPhone set sync | I log sets from my wrist |
 | 10 | VBT experiments (motion sensors) | Research-grade, optional |

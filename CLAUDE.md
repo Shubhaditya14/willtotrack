@@ -32,7 +32,8 @@ It will never be on the App Store. It is installed from Xcode onto my own iPhone
 
 - Swift 6, SwiftUI, Swift Concurrency (async/await). Minimum iOS 18 / watchOS 11.
 - **Persistence:** SQLite via **GRDB** (explicit schema + migrations, real SQL for stats and export).
-  Database file lives in the **App Group container** so widgets and complications can read it.
+  Database file lives in the iPhone's **App Group container**. Widgets read a JSON snapshot there;
+  complications get the snapshot via WatchConnectivity (App Groups don't span devices).
 - **HealthKit** for reading health data; **WorkoutKit** for sending structured cardio workouts to
   Apple's Workout app; **HKWorkoutSession / HKLiveWorkoutBuilder** in our own Watch app later.
 - **WidgetKit** for iOS widgets AND watchOS complications (accessory families).
@@ -82,8 +83,8 @@ ios/
   within a stated tolerance. Never change a formula in one place only.
 - HealthKit access lives in the app targets behind a small protocol (`HealthDataSource`) so it can be
   faked in previews and tests.
-- Widgets/complications only **read** precomputed values (a `widget_snapshot` table or JSON in the
-  App Group). They never run heavy queries.
+- Widgets/complications only **read** precomputed values (`widget_snapshot.json` in the App Group).
+  They never run heavy queries. Exception: interactive App Intents may do one small journal write.
 
 ## How to work with me
 
