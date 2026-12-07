@@ -1,0 +1,21 @@
+# Health data — NEVER commit
+research/data/
+*.zip
+export.xml
+export_cda.xml
+
+# Python
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+*.parquet
+
+# Xcode
+ios/**/xcuserdata/
+ios/**/DerivedData/
+*.xcuserstate
+.build/
+.swiftpm/
+
+# macOS
+.DS_Store

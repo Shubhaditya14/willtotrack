@@ -1,0 +1,80 @@
+# PRODUCT.md — what we're building
+
+## Goal
+Replace Bevel with a private app I fully control: no AI, no cloud, every number explainable,
+every byte exportable.
+
+## Modules
+
+### 1. Today (home)
+- Recovery score, strain so far, last night's sleep, resting HR, HRV vs baseline.
+- Each score tappable → shows inputs and formula ("why is it 62%?").
+
+### 2. Strength (Lyfta-style)
+- Exercise library from open dataset (`scripts/import_exercises.py`) + **custom exercises**
+  (e.g. Zercher RDL) with equipment, primary/secondary muscles, optional demo source
+  (dataset GIF, another exercise's demo, or my own recorded video clip).
+- Workout logging: sets × reps × weight, RPE/RIR, set type (warmup/working/drop/failure), notes.
+- Precise set **start/end timestamps** (needed for per-set HR metrics).
+- Auto rest timer, routines/templates pre-filled from last session.
+- History: PRs, estimated 1RM, volume per exercise, weekly sets per muscle, muscle heatmap.
+- Progression hints (rule-based, from ALGORITHMS.md).
+- Session RPE prompt at the end of each workout.
+
+### 3. Per-set physiological cost
+- For each set: HR rise, HR cost above pre-set baseline (%HRR·time), 60 s HR recovery,
+  fatigue drift across identical sets. Shown next to my RPE ("felt 7, body says 9").
+- Phase later: bar/rep velocity from Watch motion sensors (VBT).
+
+### 4. Cardio
+- Builder for structured workouts (warmup, intervals, zone targets, cooldown).
+- Send to Apple Workout app via **WorkoutKit**.
+- Post-workout: time in zones, TRIMP, pace/splits, HR recovery.
+
+### 5. Recovery / strain / sleep / trends
+- Daily strain (TRIMP-based, all workouts + optionally daily activity).
+- Acute vs chronic load (fitness-fatigue model).
+- Recovery from HRV + resting HR vs personal baselines, sleep as modifier.
+- Long-term trends: VO2 max, RHR, HRV, HR recovery, weight (if logged).
+
+### 6. Journal
+- Daily check-in, customizable items: yes/no, time-of-day, amount, 1–5 rating, note.
+- Defaults: creatine, last meal time, last caffeine time, alcohol, screens in bed, stretching,
+  morning sunlight, stress, soreness.
+- Auto-fill from HealthKit where types exist (caffeine, water, alcohol, mindful minutes).
+- Insights: next-day metrics on yes vs no days, with sample size and uncertainty; hidden until
+  ≥10 days each side. Creatine shown as consistency/streak, not correlated.
+- Evening reminder notification; "same as yesterday" quick fill.
+
+### 7. Export
+- Pick metrics + date range → CSV or JSON via share sheet.
+- Includes HealthKit-derived data, our computed metrics, workouts, sets, journal.
+- One-tap "everything" export.
+
+### 8. Widgets & complications (WidgetKit)
+- iOS Home Screen: recovery ring, strain, today's planned workout, journal quick-log.
+- iOS Lock Screen: recovery %, strain.
+- Watch complications: circular recovery gauge, rectangular recovery/strain/sleep, inline text,
+  corner. Smart Stack support.
+- Interactive buttons (e.g. "✓ Creatine") via App Intents.
+
+### 9. Watch app (later phase)
+- Strength logger on wrist (tap set done → precise timestamps), runs HKWorkoutSession so HR is
+  sampled continuously during lifting.
+- Quick journal logging.
+
+## Phase plan
+
+| Phase | Deliverable | Done when |
+|---|---|---|
+| 0 | Research + setup: parse Health export in Python, draft ALGORITHMS.md, create Xcode project & targets | Python prints my RHR/HRV/VO2 history; empty app runs on my iPhone |
+| 1 | HealthKit hello-world + WillToTrackCore package + GRDB database in App Group | App shows latest RHR, HRV, VO2 max on device |
+| 2 | Exercise library import + strength logger (phone) + routines + history | I log a real gym session |
+| 3 | Export (CSV/JSON) for everything so far | I can hand a file to Claude |
+| 4 | Journal + reminders + insights | Check-in takes <20 s |
+| 5 | Algorithms: TRIMP, daily strain, fitness-fatigue, HRV baseline, recovery (Python → Swift, fixtures pass) | Today screen shows real scores |
+| 6 | Per-set HR cost (matching Apple Workout HR to logged set timestamps) + sRPE | Set screen shows HR metrics |
+| 7 | Cardio builder + WorkoutKit + post-workout analysis | A custom interval session runs on my Watch |
+| 8 | Widgets + complications + interactive buttons | Recovery on my watch face |
+| 9 | Own Watch app: strength logger + HKWorkoutSession + WatchConnectivity | I log sets from my wrist |
+| 10 | VBT experiments (motion sensors) | Research-grade, optional |
