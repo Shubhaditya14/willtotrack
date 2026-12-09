@@ -36,3 +36,6 @@ Format: date — decision — why. Append, don't rewrite.
   guard/robust-baseline revisions deferred to Phase 5 after the illness-week finding.
 - 2026-12-09 — Golden fixtures are generated from Python (`uv run write-fixtures`) with synthetic
   inputs only; a test fails if they are stale.
+- 2026-12-09 — Minimum iOS 26 / watchOS 26 (was 18 / 11) — personal app; my iPhone runs iOS 27 and
+  Watch watchOS 26+, so fewer availability checks and native access to iOS 26 / watchOS 26 APIs
+  (incl. Smart Stack relevance widgets and controls for Phase 8).

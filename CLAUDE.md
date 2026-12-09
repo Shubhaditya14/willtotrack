@@ -30,7 +30,7 @@ It will never be on the App Store. It is installed from Xcode onto my own iPhone
 
 ## Tech stack (decided — see docs/DECISIONS.md)
 
-- Swift 6, SwiftUI, Swift Concurrency (async/await). Minimum iOS 18 / watchOS 11.
+- Swift 6, SwiftUI, Swift Concurrency (async/await). Minimum iOS 26 / watchOS 26.
 - **Persistence:** SQLite via **GRDB** (explicit schema + migrations, real SQL for stats and export).
   Database file lives in the iPhone's **App Group container**. Widgets read a JSON snapshot there;
   complications get the snapshot via WatchConnectivity (App Groups don't span devices).

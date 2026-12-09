@@ -1,10 +1,10 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "WillToTrackCore",
     // macOS is listed only so `swift test` runs in the terminal; the app targets are iOS/watchOS.
-    platforms: [.iOS(.v18), .watchOS(.v11), .macOS(.v15)],
+    platforms: [.iOS(.v26), .watchOS(.v26), .macOS(.v15)],
     products: [
         .library(name: "WillToTrackModels", targets: ["WillToTrackModels"]),
         .library(name: "WillToTrackAlgorithms", targets: ["WillToTrackAlgorithms"]),
