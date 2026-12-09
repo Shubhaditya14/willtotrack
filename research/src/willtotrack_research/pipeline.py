@@ -18,8 +18,22 @@ from willtotrack_research.metrics.recovery import recovery_score, z_score
 from willtotrack_research.metrics.trimp import banister_trimp, edwards_trimp
 from willtotrack_research.parse_export import DEFAULT_OUT
 
+SETTINGS_PATH = DEFAULT_OUT.parent / "settings.json"  # gitignored: {"biological_sex": "male"|"female"}
+
 MIN_HR_COVERAGE = 0.5  # workouts with HR covering < 50% of duration are flagged
 BASELINE_DAYS, BASELINE_MIN_DAYS = 60, 14  # RHR / sleep baselines mirror the HRV baseline
+
+
+def biological_sex() -> str:
+    """Personal setting for the Banister constants (Health has it as "not set")."""
+    if not SETTINGS_PATH.exists():
+        raise FileNotFoundError(
+            f'Create {SETTINGS_PATH} with {{"biological_sex": "male"}} or "female" (gitignored).'
+        )
+    sex = json.loads(SETTINGS_PATH.read_text())["biological_sex"]
+    if sex not in ("male", "female"):
+        raise ValueError(f"biological_sex must be 'male' or 'female', got {sex!r}")
+    return sex
 
 
 def age_on(date: pd.Timestamp, dob: str) -> float:
@@ -69,7 +83,8 @@ def _prev_window_stats(s: pd.Series) -> tuple[pd.Series, pd.Series]:
     return prev.mean(), prev.std(ddof=1)
 
 
-def daily_metrics(sex_for_load: str = "male") -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def daily_metrics(sex_for_load: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    sex_for_load = sex_for_load or biological_sex()
     profile = json.loads((DEFAULT_OUT / "profile.json").read_text())
     rhr = daily_rhr()
     hr_max_obs = hr_max_estimate(hd.load("workout_hr"))
