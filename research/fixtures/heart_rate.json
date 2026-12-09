@@ -1,0 +1,129 @@
+{
+ "fixture": "heart_rate",
+ "algo_version": 1,
+ "spec": "docs/ALGORITHMS.md Shared inputs (Tanaka 2001, Karvonen 1957, observed HRmax [OUR DESIGN])",
+ "synthetic": true,
+ "tolerance": {
+  "abs": 1e-09,
+  "rel": 1e-09
+ },
+ "functions": {
+  "hr_max_tanaka": [
+   {
+    "name": "age_18",
+    "input": {
+     "age_years": 18
+    },
+    "expected": 195.4
+   },
+   {
+    "name": "age_22",
+    "input": {
+     "age_years": 22
+    },
+    "expected": 192.6
+   },
+   {
+    "name": "age_40",
+    "input": {
+     "age_years": 40
+    },
+    "expected": 180.0
+   },
+   {
+    "name": "age_65",
+    "input": {
+     "age_years": 65
+    },
+    "expected": 162.5
+   }
+  ],
+  "percent_hrr": [
+   {
+    "name": "mixed_with_clamping",
+    "input": {
+     "hr": [
+      40,
+      60,
+      90,
+      120,
+      179,
+      180,
+      200
+     ],
+     "hr_rest": 60,
+     "hr_max": 180
+    },
+    "expected": [
+     0.0,
+     0.0,
+     0.25,
+     0.5,
+     0.9916666666666667,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "max_not_above_rest",
+    "input": {
+     "hr": [
+      100
+     ],
+     "hr_rest": 180,
+     "hr_max": 60
+    },
+    "expect_error": true
+   }
+  ],
+  "observed_hr_max": [
+   {
+    "name": "spike_ignored",
+    "input": {
+     "hr": [
+      150,
+      200,
+      160,
+      170,
+      171
+     ]
+    },
+    "expected": 170.0
+   },
+   {
+    "name": "no_stable_pair",
+    "input": {
+     "hr": [
+      150,
+      200
+     ]
+    },
+    "expected": null
+   },
+   {
+    "name": "three_consecutive",
+    "input": {
+     "hr": [
+      180,
+      181,
+      179,
+      190,
+      150
+     ],
+     "min_consecutive": 3,
+     "tolerance_bpm": 3.0
+    },
+    "expected": 179.0
+   },
+   {
+    "name": "too_short",
+    "input": {
+     "hr": [
+      170
+     ]
+    },
+    "expected": null
+   }
+  ]
+ }
+}

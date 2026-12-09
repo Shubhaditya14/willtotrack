@@ -26,3 +26,13 @@ Format: date — decision — why. Append, don't rewrite.
   kills (0xdead10cc); App Intents may do small journal writes.
 - 2026-12-07 — Prefer yuhonas/free-exercise-db (public domain) as primary exercise source; the
   GIF dataset's licence is unverified.
+- 2026-12-09 — TRIMP integrates per HR-sample interval (endpoint-mean HR, gaps > 120 s dropped) and
+  returns HR coverage; < 50% coverage = "insufficient HR" — Apple HR is irregular; avoids fake low loads.
+- 2026-12-09 — HRV baseline: 7-day rolling mean (≥ 3 nights) vs previous-60-day mean ± 0.5·SD of
+  daily ln(SDNN) (≥ 14 nights), sleep-window readings only — matches Plews/Buchheit SWC = 0.5 × CV.
+- 2026-12-09 — Observed HRmax = max over 2-sample runs with ≤ 3 bpm spread [OUR DESIGN] — filters
+  optical spikes; Tanaka fallback.
+- 2026-12-09 — Draft recovery = 100·Φ(mean of clamped z: HRV, −RHR, min(0, sleep)) [OUR DESIGN];
+  guard/robust-baseline revisions deferred to Phase 5 after the illness-week finding.
+- 2026-12-09 — Golden fixtures are generated from Python (`uv run write-fixtures`) with synthetic
+  inputs only; a test fails if they are stale.

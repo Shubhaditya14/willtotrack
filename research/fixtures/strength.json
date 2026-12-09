@@ -1,0 +1,128 @@
+{
+ "fixture": "strength",
+ "algo_version": 1,
+ "spec": "docs/ALGORITHMS.md §9 e1RM (Epley 1985, Brzycki 1993)",
+ "synthetic": true,
+ "tolerance": {
+  "abs": 1e-09,
+  "rel": 1e-09
+ },
+ "functions": {
+  "e1rm_epley": [
+   {
+    "name": "w100_r1",
+    "input": {
+     "weight": 100,
+     "reps": 1
+    },
+    "expected": 100.0
+   },
+   {
+    "name": "w100_r5",
+    "input": {
+     "weight": 100,
+     "reps": 5
+    },
+    "expected": 116.66666666666667
+   },
+   {
+    "name": "w100_r10",
+    "input": {
+     "weight": 100,
+     "reps": 10
+    },
+    "expected": 133.33333333333331
+   },
+   {
+    "name": "w100_r11",
+    "input": {
+     "weight": 100,
+     "reps": 11
+    },
+    "expected": null
+   },
+   {
+    "name": "w82.5_r8",
+    "input": {
+     "weight": 82.5,
+     "reps": 8
+    },
+    "expected": 104.5
+   },
+   {
+    "name": "w100_r0",
+    "input": {
+     "weight": 100,
+     "reps": 0
+    },
+    "expect_error": true
+   },
+   {
+    "name": "w-5_r3",
+    "input": {
+     "weight": -5,
+     "reps": 3
+    },
+    "expect_error": true
+   }
+  ],
+  "e1rm_brzycki": [
+   {
+    "name": "w100_r1",
+    "input": {
+     "weight": 100,
+     "reps": 1
+    },
+    "expected": 100.0
+   },
+   {
+    "name": "w100_r5",
+    "input": {
+     "weight": 100,
+     "reps": 5
+    },
+    "expected": 112.5
+   },
+   {
+    "name": "w100_r10",
+    "input": {
+     "weight": 100,
+     "reps": 10
+    },
+    "expected": 133.33333333333334
+   },
+   {
+    "name": "w100_r11",
+    "input": {
+     "weight": 100,
+     "reps": 11
+    },
+    "expected": null
+   },
+   {
+    "name": "w82.5_r8",
+    "input": {
+     "weight": 82.5,
+     "reps": 8
+    },
+    "expected": 102.41379310344827
+   },
+   {
+    "name": "w100_r0",
+    "input": {
+     "weight": 100,
+     "reps": 0
+    },
+    "expect_error": true
+   },
+   {
+    "name": "w-5_r3",
+    "input": {
+     "weight": -5,
+     "reps": 3
+    },
+    "expect_error": true
+   }
+  ]
+ }
+}

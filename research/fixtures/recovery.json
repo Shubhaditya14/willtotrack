@@ -1,0 +1,259 @@
+{
+ "fixture": "recovery",
+ "algo_version": 1,
+ "spec": "docs/ALGORITHMS.md §4 draft recovery [OUR DESIGN], §6 HRR60 (Cole 1999)",
+ "synthetic": true,
+ "tolerance": {
+  "abs": 1e-09,
+  "rel": 1e-09
+ },
+ "functions": {
+  "z_score": [
+   {
+    "name": "plain",
+    "input": {
+     "value": 12.0,
+     "baseline_mean": 10.0,
+     "baseline_sd": 1.0
+    },
+    "expected": 2.0
+   },
+   {
+    "name": "clamped_high",
+    "input": {
+     "value": 20.0,
+     "baseline_mean": 10.0,
+     "baseline_sd": 1.0
+    },
+    "expected": 3.0
+   },
+   {
+    "name": "clamped_low",
+    "input": {
+     "value": 0.0,
+     "baseline_mean": 10.0,
+     "baseline_sd": 2.0
+    },
+    "expected": -3.0
+   },
+   {
+    "name": "zero_sd",
+    "input": {
+     "value": 10.0,
+     "baseline_mean": 10.0,
+     "baseline_sd": 0.0
+    },
+    "expected": null
+   },
+   {
+    "name": "nan_value",
+    "input": {
+     "value": null,
+     "baseline_mean": 10.0,
+     "baseline_sd": 1.0
+    },
+    "expected": null
+   }
+  ],
+  "recovery_score": [
+   {
+    "name": "all_zero",
+    "input": {
+     "hrv_z": 0.0,
+     "rhr_z": 0.0,
+     "sleep_z": 0.0
+    },
+    "expected": {
+     "score": 50.0,
+     "components": {
+      "hrv": 0.0,
+      "rhr": -0.0,
+      "sleep": 0.0
+     }
+    }
+   },
+   {
+    "name": "sleep_capped",
+    "input": {
+     "hrv_z": 1.0,
+     "rhr_z": -1.0,
+     "sleep_z": 2.0
+    },
+    "expected": {
+     "score": 74.75074624530771,
+     "components": {
+      "hrv": 1.0,
+      "rhr": 1.0,
+      "sleep": 0.0
+     }
+    }
+   },
+   {
+    "name": "poor_day",
+    "input": {
+     "hrv_z": -1.5,
+     "rhr_z": 2.0,
+     "sleep_z": -1.0
+    },
+    "expected": {
+     "score": 6.6807201268858085,
+     "components": {
+      "hrv": -1.5,
+      "rhr": -2.0,
+      "sleep": -1.0
+     }
+    }
+   },
+   {
+    "name": "hrv_only",
+    "input": {
+     "hrv_z": 1.0,
+     "rhr_z": null,
+     "sleep_z": null
+    },
+    "expected": {
+     "score": 84.1344746068543,
+     "components": {
+      "hrv": 1.0,
+      "rhr": null,
+      "sleep": null
+     }
+    }
+   },
+   {
+    "name": "all_missing",
+    "input": {
+     "hrv_z": null,
+     "rhr_z": null,
+     "sleep_z": null
+    },
+    "expected": {
+     "score": null,
+     "components": {
+      "hrv": null,
+      "rhr": null,
+      "sleep": null
+     }
+    }
+   },
+   {
+    "name": "custom_weights",
+    "input": {
+     "hrv_z": 1.0,
+     "rhr_z": 1.0,
+     "sleep_z": -0.5,
+     "weights": {
+      "hrv": 2.0,
+      "rhr": 1.0,
+      "sleep": 0.5
+     }
+    },
+    "expected": {
+     "score": 58.48378711721023,
+     "components": {
+      "hrv": 1.0,
+      "rhr": -1.0,
+      "sleep": -0.5
+     }
+    }
+   }
+  ],
+  "hrr60": [
+   {
+    "name": "interpolated",
+    "input": {
+     "times_s": [
+      0,
+      55,
+      65
+     ],
+     "hr": [
+      170,
+      150,
+      130
+     ]
+    },
+    "expected": 30.0
+   },
+   {
+    "name": "exact_sample",
+    "input": {
+     "times_s": [
+      0,
+      60
+     ],
+     "hr": [
+      170,
+      140
+     ]
+    },
+    "expected": 30.0
+   },
+   {
+    "name": "bracket_gap_too_large",
+    "input": {
+     "times_s": [
+      0,
+      30,
+      90
+     ],
+     "hr": [
+      170,
+      150,
+      130
+     ]
+    },
+    "expected": null
+   },
+   {
+    "name": "window_too_short",
+    "input": {
+     "times_s": [
+      0,
+      55,
+      65
+     ],
+     "hr": [
+      170,
+      150,
+      130
+     ],
+     "window_end_s": 58
+    },
+    "expected": null
+   },
+   {
+    "name": "peak_inside_window",
+    "input": {
+     "times_s": [
+      0,
+      10,
+      20,
+      75,
+      80,
+      85
+     ],
+     "hr": [
+      180,
+      150,
+      160,
+      120,
+      118,
+      119
+     ],
+     "window_start_s": 5,
+     "window_end_s": 100
+    },
+    "expected": 42.0
+   },
+   {
+    "name": "empty",
+    "input": {
+     "times_s": [],
+     "hr": []
+    },
+    "expected": null
+   }
+  ]
+ }
+}
