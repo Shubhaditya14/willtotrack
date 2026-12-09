@@ -1,0 +1,32 @@
+[project]
+name = "willtotrack-research"
+version = "0.1.0"
+description = "Algorithm prototyping for WillToTrack on a personal Apple Health export (offline only)."
+requires-python = ">=3.13"
+dependencies = [
+    "pandas>=2.2",
+    "numpy>=2.0",
+    "pyarrow>=17",
+    "matplotlib>=3.9",
+    "lxml>=5.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "jupyter>=1.1",
+    "nbconvert>=7",
+]
+
+[project.scripts]
+parse-export = "willtotrack_research.parse_export:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/willtotrack_research"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

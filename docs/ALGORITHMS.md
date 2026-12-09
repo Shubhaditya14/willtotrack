@@ -21,6 +21,28 @@ Items marked **OPEN** must be decided (and recorded in DECISIONS.md) before that
   morning's HRV/RHR belong to, and how timezone changes are handled. Store all timestamps in UTC
   plus the local timezone identifier.
 
+## Observed data characteristics (my export, 2026-12-09)
+
+Sampling behaviour only — no health values are recorded here. Source: `research/notebooks/01_data_overview.ipynb`.
+- ~5.5 months of Apple Watch data (from 2026-06-27). Rolling baselines longer than ~60 days have
+  limited history so far.
+- **HR:** ~5 s between samples inside workouts (incl. Bevel/Lyfta/Hevy strength sessions);
+  outside workouts median ~2.5 min, ~4.5 min when sedentary. 39 gaps > 6 h (charging / not worn).
+  → Workout TRIMP and per-set cost are feasible; all-day TRIMP is not (confirms §1).
+- Apple Watch "Walking" workouts had almost no HR samples (median 500 s apart) → TRIMP must
+  report "insufficient HR" rather than a near-zero value.
+- **HRV:** one SDNN reading ≈ 60 s (~49 beats). Only ~30% of readings fall in the sleep window;
+  per night: 0 (3%), 1 (15%), 2 (63%), 3+ (19%). Within-night SD of ln(SDNN) is about as large as
+  night-to-night SD → a single night's value is mostly measurement noise; the 7-day rolling mean
+  (§3) is essential, and no-sample nights must be handled.
+- **Sleep:** Watch sleep on 80% of nights; 9 nights have unstaged "asleepUnspecified" segments.
+  Other apps don't write sleep, so Apple Watch is the only sleep source.
+- **RHR:** Apple daily value on 161/163 days (one stray Athlytic value → filter by source).
+- **Workouts** come from several apps (Bevel, Lyfta, Hevy, Watch) with no overlaps so far; dedupe by
+  time overlap anyway. **Steps** come from iPhone + Watch → never sum raw samples (use HealthKit
+  statistics queries, which dedupe).
+- **Biological sex is "not set"** in Health → Banister TRIMP needs it as an explicit app setting.
+
 ## 1. Training load — TRIMP  `[DRAFT]`
 
 **Sources:** Banister 1991 (exponential TRIMP); Edwards 1993 (zone TRIMP — a book,
