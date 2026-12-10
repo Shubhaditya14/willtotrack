@@ -202,11 +202,57 @@ enum RestNotifications {
     }
 }
 
-/// Shows rest/reminder notifications as banners even while the app is open.
+/// Shows notifications as banners while the app is open and routes taps/actions to the app.
 nonisolated final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+    private let app: AppModel?
+
+    init(app: AppModel?) {
+        self.app = app
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse) async {
+        let action = response.actionIdentifier
+        let category = response.notification.request.content.categoryIdentifier
+        await app?.handleNotification(action: action, category: category)
+    }
+}
+
+/// Evening check-in reminder with a "Log creatine" action that works without opening the app.
+enum JournalReminder {
+    static let category = "JOURNAL_CHECKIN"
+    static let logCreatineAction = "LOG_CREATINE"
+    private static let id = "journal-reminder"
+
+    static func registerCategories() {
+        let log = UNNotificationAction(identifier: logCreatineAction, title: "Log creatine ✓", options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: category, actions: [log], intentIdentifiers: [], options: []),
+        ])
+    }
+
+    /// Repeats daily at "HH:MM".
+    static func schedule(time: String) async {
+        guard let minutes = JournalDay.minutes(time) else { return }
+        await RestNotifications.requestPermission()
+        let content = UNMutableNotificationContent()
+        content.title = "Daily check-in"
+        content.body = "20 seconds: creatine, caffeine, meals, stress… Tap to log."
+        content.sound = .default
+        content.categoryIdentifier = category
+        let trigger = UNCalendarNotificationTrigger(
+            dateMatching: DateComponents(hour: minutes / 60, minute: minutes % 60), repeats: true)
+        try? await UNUserNotificationCenter.current()
+            .add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+    }
+
+    static func cancel() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
     }
 }

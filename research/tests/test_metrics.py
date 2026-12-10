@@ -142,3 +142,50 @@ def test_e1rm():
     assert e1rm_epley(100, 11) is None and e1rm_brzycki(100, 11) is None
     with pytest.raises(ValueError):
         e1rm_epley(100, 0)
+
+
+# --- §10 journal insights ---------------------------------------------------------------------
+
+from willtotrack_research.metrics.journal import (  # noqa: E402
+    SplitMix64, consistency, current_streak, group_difference, percentile_linear)
+
+
+def test_splitmix_is_deterministic_and_64_bit():
+    a, b = SplitMix64(42), SplitMix64(42)
+    draws = [a.next() for _ in range(5)]
+    assert draws == [b.next() for _ in range(5)]
+    assert all(0 <= d < 2**64 for d in draws) and len(set(draws)) == 5
+
+
+def test_percentile_matches_numpy_linear():
+    values = sorted([3.0, 1.0, 4.0, 1.5, 9.0, 2.6])
+    for q in (0.0, 0.025, 0.5, 0.975, 1.0):
+        assert percentile_linear(values, q) == pytest.approx(float(np.percentile(values, q * 100)))
+
+
+def test_group_difference_needs_ten_days_each_side():
+    assert group_difference([True] * 9 + [False] * 20, [1.0] * 29) is None
+    assert group_difference([True] * 10 + [False] * 10, [1.0] * 20) is not None
+
+
+def test_group_difference_recovers_a_clear_effect_and_its_ci_covers_it():
+    is_yes = [d % 2 == 0 for d in range(80)]
+    values = [50.0 + (5.0 if y else 0.0) + ((d * 7919) % 11) / 10 for d, y in enumerate(is_yes)]
+    r = group_difference(is_yes, values, resamples=400, seed=3)
+    assert r["n_yes"] == r["n_no"] == 40
+    assert r["ci_low"] < r["difference"] < r["ci_high"]
+    assert 4.0 < r["difference"] < 6.0 and r["ci_low"] > 0
+
+
+def test_constant_outcome_gives_zero_width_interval():
+    r = group_difference([d % 3 == 0 for d in range(45)], [7.0] * 45, resamples=100, seed=1)
+    assert r["difference"] == r["ci_low"] == r["ci_high"] == 0.0
+
+
+def test_streak_and_consistency():
+    assert current_streak([10, 11, 12], today=12) == 3
+    assert current_streak([9, 10, 11], today=12) == 3          # today not logged yet
+    assert current_streak([8, 10, 11, 12], today=12) == 3
+    assert current_streak([10], today=12) == 0
+    assert consistency([0, 2, 4, 6], first_day=0, today=7) == 0.5
+    assert consistency([], first_day=10, today=9) == 0.0

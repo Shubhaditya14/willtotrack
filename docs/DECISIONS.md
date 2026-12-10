@@ -107,3 +107,9 @@ Format: date — decision — why. Append, don't rewrite.
   a code registry (tests enforce full column coverage); timestamps use the export time zone's offset
   (sessions also keep their own `time_zone` column); zipping via NSFileCoordinator (no dependency).
   Beat-to-beat HR series and workout GPS routes are listed as "not exported yet".
+- 2026-12-10 — Journal insights use the §10 moving block bootstrap (7-day blocks, 2,000 resamples,
+  SplitMix64 seed 1 shared by Python and Swift for identical intervals) — not Welch, because days are
+  autocorrelated. Only answered days count; outcomes are next-morning values. Time-item cutoffs are
+  per item (I choose; defaults 22:00 meal, 14:00 caffeine).
+- 2026-12-10 — Journal is a 4th tab (Today · Strength · Journal · Settings). Health pre-fill never
+  overwrites my entry; "Log creatine ✓" is a background notification action.

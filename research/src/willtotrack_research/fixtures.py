@@ -20,6 +20,7 @@ import numpy as np
 from willtotrack_research.metrics import ALGO_VERSION
 from willtotrack_research.metrics.heart_rate import hr_max_tanaka, observed_hr_max, percent_hrr
 from willtotrack_research.metrics.hrv import hrv_baseline
+from willtotrack_research.metrics.journal import consistency, current_streak, group_difference
 from willtotrack_research.metrics.load import fitness_fatigue, session_rpe_load
 from willtotrack_research.metrics.recovery import hrr60, recovery_score, z_score
 from willtotrack_research.metrics.strength import e1rm_brzycki, e1rm_epley
@@ -217,6 +218,37 @@ def strength_fixture() -> dict:
     return cases
 
 
+def synthetic_journal(days: int, effect: float, seed: int) -> tuple[list[bool], list[float]]:
+    """Weekly-ish yes/no pattern and an autocorrelated outcome with a known yes-effect."""
+    rng = np.random.default_rng(seed)
+    is_yes = [bool((d % 7) in (1, 3, 5) or rng.random() < 0.15) for d in range(days)]
+    noise = np.cumsum(rng.normal(0, 0.8, days)) * 0.3 + rng.normal(0, 2.0, days)
+    values = [round(60 + float(n) + (effect if y else 0.0), 3) for y, n in zip(is_yes, noise)]
+    return is_yes, values
+
+
+def journal_fixture() -> dict:
+    cases: dict[str, list] = {"group_difference": [], "current_streak": [], "consistency": []}
+    for name, (days, effect, seed) in {"effect_minus4_90d": (90, -4.0, 3), "no_effect_60d": (60, 0.0, 5),
+                                       "effect_plus2_200d": (200, 2.0, 11)}.items():
+        is_yes, values = synthetic_journal(days, effect, seed)
+        cases["group_difference"].append(_case(name, group_difference, is_yes=is_yes, values=values,
+                                               block_length=7, resamples=500, seed=42))
+    few = [True] * 9 + [False] * 30
+    cases["group_difference"].append(_case("too_few_yes", group_difference, is_yes=few,
+                                           values=[1.0] * 39, block_length=7, resamples=50, seed=1))
+    cases["group_difference"].append(_case("short_series_block_shrinks", group_difference,
+                                           is_yes=[True, False] * 10, values=[float(i) for i in range(20)],
+                                           block_length=30, resamples=200, seed=9))
+    for name, days, today in (("today_logged", [10, 11, 12], 12), ("today_not_yet", [9, 10, 11], 12),
+                              ("broken", [8, 10, 11, 12], 12), ("none", [], 12), ("gap_yesterday", [10], 12)):
+        cases["current_streak"].append(_case(name, current_streak, days=days, today=today))
+    for name, days, first, today in (("half", [0, 2, 4, 6], 0, 7), ("all", [5, 6, 7], 5, 7),
+                                     ("duplicates_and_outside", [1, 1, 3, 20], 0, 9), ("future_start", [], 10, 9)):
+        cases["consistency"].append(_case(name, consistency, days=days, first_day=first, today=today))
+    return cases
+
+
 BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "heart_rate": (heart_rate_fixture, "Shared inputs (Tanaka 2001, Karvonen 1957, observed HRmax [OUR DESIGN])"),
     "trimp": (trimp_fixture, "§1 Banister 1991 / Edwards 1993 TRIMP"),
@@ -224,6 +256,7 @@ BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "hrv_baseline": (hrv_fixture, "§3 ln-HRV baseline with SWC (Plews 2012/2013, Buchheit 2014)"),
     "recovery": (recovery_fixture, "§4 draft recovery [OUR DESIGN], §6 HRR60 (Cole 1999)"),
     "strength": (strength_fixture, "§9 e1RM (Epley 1985, Brzycki 1993)"),
+    "journal": (journal_fixture, "§10 journal insights: moving block bootstrap (Künsch 1989), streaks"),
 }
 
 

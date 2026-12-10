@@ -14,13 +14,16 @@ struct WillToTrackApp: App {
     @Environment(\.scenePhase) private var scenePhase
     private let startup: Result<AppModel, any Error>
     /// Retained here: the notification center only keeps a weak reference to its delegate.
-    private let notificationPresenter = NotificationPresenter()
+    private let notificationPresenter: NotificationPresenter
 
     init() {
-        UNUserNotificationCenter.current().delegate = notificationPresenter
-        startup = Result {
+        let startup = Result {
             AppModel(database: try AppDatabase.openShared(), health: HealthKitDataSource())
         }
+        self.startup = startup
+        notificationPresenter = NotificationPresenter(app: try? startup.get())
+        UNUserNotificationCenter.current().delegate = notificationPresenter
+        JournalReminder.registerCategories()
     }
 
     var body: some Scene {

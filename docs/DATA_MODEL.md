@@ -172,6 +172,14 @@ Mapping rules (judgment calls are printed by the script for review):
   band, bodyweight, medicine_ball, exercise_ball, foam_roller, cardio_machine, other.
 - `category`: strength (incl. powerlifting), olympic, strongman, plyometrics, stretching, cardio.
 
+`v6_journal` (Phase 4): `journal_item` + `key` (unique; built-ins like `creatine`),
+`insight_threshold` (time = minutes after midnight, amount = "more than", rating = "at least"),
+`insights_enabled`, `health_source` (caffeine_time | alcohol_drinks | water_ml | mindful_minutes),
+`created_at`; `journal_entry` + `source` (manual | health), `updated_at`. `active = 0` = archived
+(history kept). Default items are added once by key. A Health pre-fill never overwrites a manual
+entry. "Same as yesterday" copies the previous day's answers into empty active items only.
+`app_meta` key `journal_reminder_time` ("HH:MM"). Check-in date defaults to yesterday before 14:00.
+
 ## Export (Phase 3)
 
 `WillToTrackStorage/Export/ExportRegistry.swift` is the column registry: every dataset, column,

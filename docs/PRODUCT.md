@@ -55,6 +55,10 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Long-term trends: VO2 max, RHR, HRV, HR recovery, weight (if logged).
 
 ### 6. Journal
+- **Journal tab** (built 2026-12-10): check-in with big targets and "Same as yesterday"; date
+  defaults to yesterday before 14:00; Health pre-fill labelled "from Health" (my edit wins); Items
+  screen (add/edit/reorder/archive, evening reminder; long-press the reminder → "Log creatine ✓");
+  item pages with streak + consistency; Insights (block-bootstrap CI, n ≥ 10 each side).
 - Daily check-in, customizable items: yes/no, time-of-day, amount, 1–5 rating, note.
 - Defaults: creatine, last meal time, last caffeine time, alcohol, screens in bed, stretching,
   morning sunlight, stress, soreness.

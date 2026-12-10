@@ -297,6 +297,21 @@ public struct AppDatabase: Sendable {
                 t.add(column: "target_hold_seconds", .integer)
             }
         }
+        // Habit journal (Phase 4).
+        migrator.registerMigration("v6_journal") { db in
+            try db.alter(table: "journal_item") { t in
+                t.add(column: "key", .text)                       // built-in items ("creatine")
+                t.add(column: "insight_threshold", .double)
+                t.add(column: "insights_enabled", .boolean).notNull().defaults(to: true)
+                t.add(column: "health_source", .text)
+                t.add(column: "created_at", .datetime)
+            }
+            try db.create(index: "journal_item_on_key", on: "journal_item", columns: ["key"], unique: true)
+            try db.alter(table: "journal_entry") { t in
+                t.add(column: "source", .text).notNull().defaults(to: "manual")   // manual | health
+                t.add(column: "updated_at", .datetime)
+            }
+        }
         return migrator
     }
 }

@@ -188,11 +188,28 @@ weak for individuals, especially with an age-predicted HRmax).
   export to prototype on); port to Python with fixtures if it becomes an input to another metric.
 - Progression hint `[OUR DESIGN]` `[DRAFT]`: double progression (rep range → add load) using RPE/RIR.
 
-## 10. Journal insights  `[OUR DESIGN, standard stats]`
+## 10. Journal insights  `[OUR DESIGN, standard stats]` `[PYTHON DONE]` (`metrics/journal.py`, fixtures `journal.json`) — Swift `WillToTrackAlgorithms/JournalStats` matches the fixtures
 
 Difference in next-day metric means (yes vs no) with a **block bootstrap** 95% CI (daily data is
 autocorrelated, so a plain Welch interval is too narrow). Minimum n = 10 per group.
 Show n and CI always. Fixed list of outcomes (HRV, RHR, sleep duration, deep sleep, recovery).
 Show a multiple-comparisons caveat (many items × 5 outcomes) and note that confounders
-(e.g. weekends) are not controlled. OPEN: yes/no split threshold for time-of-day items
-(e.g. caffeine after 14:00).
+(e.g. weekends) are not controlled.
+
+Implementation (2026-12-10):
+- Moving block bootstrap (Künsch HR 1989, Ann Stat 17(3):1217–1241): days in date order; each of
+  2,000 resamples concatenates ⌈n/L⌉ blocks of L = 7 consecutive days (L = min(7, n)) with uniformly
+  drawn starts, truncated to n; statistic = mean(yes) − mean(no); resamples with an empty group are
+  skipped; 95% CI = 2.5th/97.5th percentiles (numpy "linear"). L = 7 and B = 2,000 are `[OUR DESIGN]`
+  (weekly structure). Random draws: SplitMix64 (Steele, Lea & Flood 2014), seed 1, identical in
+  Python and Swift so intervals are reproducible.
+- Only days I answered count (an unanswered day is not "no"). Outcomes are measured the next
+  morning: mean HRV SDNN during the Apple Watch sleep session ending that morning, that day's
+  resting HR, that night's asleep and deep minutes (longest session ending that morning, 3 h gap
+  rule). Recovery joins after Phase 5.
+- Yes/no split (resolves the OPEN item): yes/no items as answered; time items yes at/after a cutoff
+  I set per item (defaults last meal 22:00, caffeine 14:00; times before 05:00 count as late); amount
+  items yes if more than a threshold (default 0); ratings yes if ≥ threshold (default 4). Notes and
+  creatine are never compared (creatine: consistency only — effects build over weeks).
+- Streak = consecutive logged days ending today (or yesterday if today isn't logged yet);
+  consistency = logged days ÷ days since the item was added (and over the last 30 days).

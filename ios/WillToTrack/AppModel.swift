@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UserNotifications
 import WillToTrackModels
 import WillToTrackStorage
 
@@ -18,6 +19,7 @@ final class AppModel {
     private(set) var seedStatus = SeedStatus.idle
     /// Bumped each time the app returns to the foreground; views restart database observations.
     private(set) var activations = 0
+    var selectedTab = AppTab.today
 
     init(database: AppDatabase, health: any HealthDataSource) {
         self.database = database
@@ -50,6 +52,15 @@ final class AppModel {
             seedStatus = .idle  // app went to the background mid-seed; retried on next activation
         } catch {
             seedStatus = .failed(String(describing: error))
+        }
+    }
+
+    /// Journal reminder: "Log creatine" saves without opening the app; a tap opens the check-in.
+    func handleNotification(action: String, category: String) async {
+        if action == JournalReminder.logCreatineAction {
+            try? await database.logJournalYes(key: "creatine", date: JournalDay.defaultCheckIn())
+        } else if action == UNNotificationDefaultActionIdentifier && category == JournalReminder.category {
+            selectedTab = .journal
         }
     }
 

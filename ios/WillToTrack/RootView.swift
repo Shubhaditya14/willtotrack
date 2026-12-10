@@ -7,14 +7,18 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var workout = app.workout
-        TabView {
-            Tab("Today", systemImage: "heart.text.square") {
+        @Bindable var app = app
+        TabView(selection: $app.selectedTab) {
+            Tab("Today", systemImage: "heart.text.square", value: AppTab.today) {
                 TodayView()
             }
-            Tab("Strength", systemImage: "dumbbell") {
+            Tab("Strength", systemImage: "dumbbell", value: AppTab.strength) {
                 StrengthView()
             }
-            Tab("Settings", systemImage: "gearshape") {
+            Tab("Journal", systemImage: "checklist", value: AppTab.journal) {
+                JournalView()
+            }
+            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView()
             }
         }
@@ -35,6 +39,10 @@ struct RootView: View {
         }
         .sensoryFeedback(.success, trigger: restsFinished)
     }
+}
+
+enum AppTab: Hashable {
+    case today, strength, journal, settings
 }
 
 /// "Workout in progress" bar above the tab bar on every tab; tap to reopen the workout.

@@ -83,7 +83,7 @@ public struct SleepNight: Equatable, Sendable {
             .max { $0.end < $1.end }
     }
 
-    static func sessions(from segments: [SleepSegment]) -> [SleepNight] {
+    public static func sessions(from segments: [SleepSegment]) -> [SleepNight] {
         var nights: [SleepNight] = []
         for segment in segments.sorted(by: { $0.start < $1.start }) {
             let seconds = segment.end.timeIntervalSince(segment.start)
@@ -97,6 +97,41 @@ public struct SleepNight: Equatable, Sendable {
             }
         }
         return nights
+    }
+}
+
+/// One day's Apple Health totals used to pre-fill journal items.
+public struct HealthDayTotals: Equatable, Sendable {
+    public var lastCaffeine: Date?
+    public var alcoholDrinks: Double?
+    public var waterML: Double?
+    public var mindfulMinutes: Double?
+
+    public init(lastCaffeine: Date? = nil, alcoholDrinks: Double? = nil, waterML: Double? = nil,
+                mindfulMinutes: Double? = nil) {
+        self.lastCaffeine = lastCaffeine
+        self.alcoholDrinks = alcoholDrinks
+        self.waterML = waterML
+        self.mindfulMinutes = mindfulMinutes
+    }
+}
+
+/// Journal insight outcomes measured on a morning (`day` = local wake date).
+public struct DailyOutcome: Equatable, Sendable {
+    public var day: String
+    /// Mean HRV SDNN during the night that ended this morning.
+    public var hrvMs: Double?
+    public var rhrBpm: Double?
+    public var sleepMinutes: Double?
+    public var deepSleepMinutes: Double?
+
+    public init(day: String, hrvMs: Double? = nil, rhrBpm: Double? = nil, sleepMinutes: Double? = nil,
+                deepSleepMinutes: Double? = nil) {
+        self.day = day
+        self.hrvMs = hrvMs
+        self.rhrBpm = rhrBpm
+        self.sleepMinutes = sleepMinutes
+        self.deepSleepMinutes = deepSleepMinutes
     }
 }
 
@@ -120,6 +155,10 @@ public protocol HealthDataSource: Sendable {
     func latestHeartRateVariability() async throws -> HealthSample?
     func latestVO2Max() async throws -> HealthSample?
     func lastNightSleep(now: Date) async throws -> SleepNight?
+    /// Totals for one local day (journal pre-fill).
+    func dayTotals(day: String) async throws -> HealthDayTotals
+    /// Morning outcomes for every day in [start, end] (journal insights).
+    func dailyOutcomes(from start: Date, to end: Date) async throws -> [DailyOutcome]
 }
 
 /// Realistic sample values for SwiftUI previews and tests.
@@ -158,6 +197,24 @@ public struct FakeHealthDataSource: HealthDataSource {
                           stages: [.core: 3.9 * hour, .deep: 1.1 * hour, .rem: 1.75 * hour,
                                    .awake: 0.5 * hour],
                           source: "Apple Watch")
+    }
+
+    public func dayTotals(day: String) async throws -> HealthDayTotals {
+        guard hasData, let start = JournalDay.interval(day)?.start else { return HealthDayTotals() }
+        return HealthDayTotals(lastCaffeine: start.addingTimeInterval(15.5 * 3600), alcoholDrinks: 1,
+                               waterML: 1800, mindfulMinutes: 10)
+    }
+
+    /// 120 synthetic mornings: lower HRV and higher RHR on every third day.
+    public func dailyOutcomes(from start: Date, to end: Date) async throws -> [DailyOutcome] {
+        guard hasData, let first = JournalDay.number(JournalDay.string(start)),
+              let last = JournalDay.number(JournalDay.string(end)) else { return [] }
+        return (first...last).map { n in
+            let rough = n % 3 == 0
+            return DailyOutcome(day: JournalDay.string(number: n), hrvMs: rough ? 52 : 66,
+                                rhrBpm: rough ? 56 : 51, sleepMinutes: rough ? 380 : 450,
+                                deepSleepMinutes: rough ? 50 : 70)
+        }
     }
 
     private func sample(_ value: Double, _ unit: String, hoursAgo: Double) -> HealthSample? {

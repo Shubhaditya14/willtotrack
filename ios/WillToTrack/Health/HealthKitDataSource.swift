@@ -72,6 +72,74 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
         return SleepNight.lastNight(from: segments, now: now, calendar: calendar)
     }
 
+    // MARK: Journal
+
+    func dayTotals(day: String) async throws -> HealthDayTotals {
+        guard let interval = JournalDay.interval(day) else { return HealthDayTotals() }
+        let window = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end,
+                                                 options: .strictStartDate)
+        let caffeine = try await HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.dietaryCaffeine), predicate: window)],
+            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1).result(for: store)
+        let mindful = try await HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.mindfulSession), predicate: window)],
+            sortDescriptors: []).result(for: store)
+        return HealthDayTotals(
+            lastCaffeine: caffeine.first?.endDate,
+            alcoholDrinks: try await sum(.numberOfAlcoholicBeverages, .count(), window),
+            waterML: try await sum(.dietaryWater, .literUnit(with: .milli), window),
+            mindfulMinutes: mindful.isEmpty ? nil
+                : mindful.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) } / 60)
+    }
+
+    /// Per wake-day: Apple Watch sleep (longest session ending that morning; 3 h gap rule),
+    /// mean HRV SDNN during that session, and the day's resting HR.
+    func dailyOutcomes(from start: Date, to end: Date) async throws -> [DailyOutcome] {
+        let window = HKQuery.predicateForSamples(withStart: start.addingTimeInterval(-86_400), end: end, options: [])
+        let sleepSamples = try await HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: window)],
+            sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+        let segments = sleepSamples.compactMap { sample -> SleepSegment? in
+            guard sample.sourceRevision.productType?.hasPrefix("Watch") == true,
+                  let stage = Self.stage(sample.value) else { return nil }
+            return SleepSegment(start: sample.startDate, end: sample.endDate, stage: stage, source: "")
+        }
+        var nights: [String: SleepNight] = [:]
+        for night in SleepNight.sessions(from: segments) where night.asleep > 0 {
+            let day = JournalDay.string(night.end)
+            if (nights[day]?.asleep ?? 0) < night.asleep { nights[day] = night }
+        }
+        let hrv = try await quantities(.heartRateVariabilitySDNN, .secondUnit(with: .milli), window)
+        let rhr = try await quantities(.restingHeartRate, .count().unitDivided(by: .minute()), window)
+        var rhrByDay: [String: [Double]] = [:]
+        for (date, value) in rhr { rhrByDay[JournalDay.string(date), default: []].append(value) }
+
+        return Set(nights.keys).union(rhrByDay.keys).sorted().map { day in
+            let night = nights[day]
+            let hrvValues = night.map { n in hrv.filter { $0.0 >= n.start && $0.0 <= n.end }.map(\.1) } ?? []
+            return DailyOutcome(
+                day: day,
+                hrvMs: hrvValues.isEmpty ? nil : hrvValues.reduce(0, +) / Double(hrvValues.count),
+                rhrBpm: rhrByDay[day].map { $0.reduce(0, +) / Double($0.count) },
+                sleepMinutes: night.map { $0.asleep / 60 },
+                deepSleepMinutes: night.map { ($0.stages[.deep] ?? 0) / 60 })
+        }
+    }
+
+    private func sum(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ window: NSPredicate) async throws -> Double? {
+        let query = HKStatisticsQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: window), options: .cumulativeSum)
+        return try await query.result(for: store)?.sumQuantity()?.doubleValue(for: unit)
+    }
+
+    private func quantities(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit,
+                            _ window: NSPredicate) async throws -> [(Date, Double)] {
+        try await HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(id), predicate: window)],
+            sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+            .map { ($0.startDate, $0.quantity.doubleValue(for: unit)) }
+    }
+
     private func latest(_ id: HKQuantityTypeIdentifier, unit: HKUnit,
                         label: String) async throws -> HealthSample? {
         let query = HKSampleQueryDescriptor(

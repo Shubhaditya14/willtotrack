@@ -103,8 +103,8 @@ ios/
 ## Current phase
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
-**Phase 3 export built (2026-12-10, awaiting a device test); Phase 2 strength still open: PRs +
-trophies (step E) and history editing + exercise charts (step F).**
+**Phase 4 journal built (2026-12-10, awaiting a device test). Phase 3 export built. Phase 2
+strength still open: PRs + trophies (step E) and history editing + exercise charts (step F).**
 Phase 0 done 2026-12-10. Phase 2 before 1B, reconciled with additive migrations (v3+). Strength
 done: library + aliases/extras, custom exercises (name based on another), workout logger with rest
 timer, routines, muscle map. Export: Settings ▸ Export data (registry in
