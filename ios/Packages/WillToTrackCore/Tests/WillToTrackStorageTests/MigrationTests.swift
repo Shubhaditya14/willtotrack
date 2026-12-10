@@ -4,10 +4,10 @@ import Testing
 @testable import WillToTrackModels
 @testable import WillToTrackStorage
 
-private let allMigrations = ["v1", "v2_exercise_aliases", "v3_phase1b_tables"]
+private let allMigrations = ["v1", "v2_exercise_aliases", "v3_phase1b_tables", "v4_workout_logging"]
 private let dataModelTables = [
     "app_meta", "cardio_template", "daily_metrics", "exercise", "journal_entry", "journal_item",
-    "routine", "routine_item", "set_log", "set_metrics", "workout_session",
+    "routine", "routine_item", "session_exercise", "set_log", "set_metrics", "workout_session",
 ]
 
 private func schema(_ db: Database) throws -> [String] {
@@ -25,10 +25,17 @@ private func insertSession(_ db: Database, _ id: String, routine: String? = nil)
 
 private func insertSet(_ db: Database, _ id: String, session: String, exercise: String,
                        type: String = "working", rpe: Double? = nil) throws {
+    let item = "item-\(session)-\(exercise)"
     try db.execute(sql: """
-        INSERT INTO set_log (id, session_id, exercise_id, position, set_type, rpe)
-        VALUES (?, ?, ?, 0, ?, ?)
-        """, arguments: [id, session, exercise, type, rpe])
+        INSERT OR IGNORE INTO session_exercise (id, session_id, exercise_id, position, tracking)
+        SELECT ?, ?, ?, 0, 'weight_reps'
+        WHERE EXISTS (SELECT 1 FROM workout_session WHERE id = ?)
+          AND EXISTS (SELECT 1 FROM exercise WHERE id = ?)
+        """, arguments: [item, session, exercise, session, exercise])
+    try db.execute(sql: """
+        INSERT INTO set_log (id, session_id, session_exercise_id, exercise_id, position, set_type, rpe)
+        VALUES (?, ?, ?, ?, 0, ?, ?)
+        """, arguments: [id, session, item, exercise, type, rpe])
 }
 
 /// Inserts report SQLITE_CONSTRAINT_FOREIGNKEY; blocked deletes (ON DELETE RESTRICT) report plain

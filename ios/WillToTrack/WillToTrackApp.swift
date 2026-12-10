@@ -6,14 +6,18 @@
 //
 
 import SwiftUI
+import UserNotifications
 import WillToTrackStorage
 
 @main
 struct WillToTrackApp: App {
     @Environment(\.scenePhase) private var scenePhase
     private let startup: Result<AppModel, any Error>
+    /// Retained here: the notification center only keeps a weak reference to its delegate.
+    private let notificationPresenter = NotificationPresenter()
 
     init() {
+        UNUserNotificationCenter.current().delegate = notificationPresenter
         startup = Result {
             AppModel(database: try AppDatabase.openShared(), health: HealthKitDataSource())
         }

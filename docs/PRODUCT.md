@@ -20,6 +20,10 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Exercise library from open dataset (`scripts/import_exercises.py`) + **custom exercises**
   (e.g. Zercher RDL) with equipment, primary/secondary muscles, optional demo source
   (dataset GIF, another exercise's demo, or my own recorded video clip).
+- **Start workout** from the Strength tab, then "Add exercises" (multi-select picker, recently
+  used first, "New exercise based on …"). Set table SET · PREVIOUS · KG · REPS · RPE · ✓, pre-filled
+  from last time; tracking per exercise: weight × reps, time (holds), assisted (−kg). Minimise to a
+  "Resume workout" bar on every tab. Finish → session RPE (now, or reminder in 30 min) → summary.
 - Workout logging: sets × reps × weight, RPE/RIR, set type (warmup/working/drop/failure), notes.
 - Precise set **start/end timestamps** (needed for per-set HR metrics).
 - Auto rest timer, routines/templates pre-filled from last session.

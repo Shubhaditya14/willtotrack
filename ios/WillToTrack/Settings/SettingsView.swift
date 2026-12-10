@@ -1,4 +1,5 @@
 import SwiftUI
+import WillToTrackModels
 import WillToTrackStorage
 
 struct SettingsView: View {
@@ -9,6 +10,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Picker("Default rest timer", selection: Binding(
+                        get: { app.workout.defaultRest },
+                        set: { seconds in Task { await app.workout.setDefaultRest(seconds) } })) {
+                        ForEach(RestTime.choices, id: \.self) { Text(WorkoutFormat.rest($0)).tag($0) }
+                    }
+                } header: {
+                    Text("Workouts")
+                } footer: {
+                    Text("Starts automatically when you tick a set. Each exercise can override it "
+                         + "from its ⋯ menu during a workout.")
+                }
                 Section("Exercise library") {
                     LabeledContent("Exercises", value: exerciseCount.map(String.init) ?? "—")
                     LabeledContent("Dataset version", value: datasetVersion ?? "—")

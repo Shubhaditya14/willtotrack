@@ -222,17 +222,84 @@ public struct AppDatabase: Sendable {
                 t.primaryKey(["date", "item_id"])   // also the index on date
             }
         }
+        // Workout logging (Strength step B). set_log has never held data — no code wrote to it
+        // before this migration — so it is rebuilt with a required link to its workout exercise.
+        migrator.registerMigration("v4_workout_logging") { db in
+            guard try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM set_log") == 0 else {
+                throw AppDatabaseError.unexpectedData("set_log")
+            }
+            try db.alter(table: "workout_session") { t in
+                t.add(column: "name", .text)
+                t.add(column: "rest_ends_at", .datetime)
+            }
+            try db.create(table: "session_exercise") { t in
+                t.primaryKey("id", .text)
+                t.column("session_id", .text).notNull()
+                    .references("workout_session", onDelete: .cascade)
+                t.column("exercise_id", .text).notNull().indexed()
+                    .references("exercise", onDelete: .restrict)
+                t.column("position", .integer).notNull()
+                t.column("tracking", .text).notNull()
+                    .check(sql: "tracking IN ('weight_reps', 'duration', 'assisted')")
+                t.column("rest_seconds", .integer).check { $0 >= 0 }
+                t.column("superset_group", .integer)
+                t.column("notes", .text)
+            }
+            try db.create(index: "session_exercise_on_session_position", on: "session_exercise",
+                          columns: ["session_id", "position"])
+
+            try db.drop(table: "set_log")
+            try db.create(table: "set_log") { t in
+                t.primaryKey("id", .text)
+                t.column("session_id", .text).notNull()
+                    .references("workout_session", onDelete: .cascade)
+                t.column("session_exercise_id", .text).notNull()
+                    .references("session_exercise", onDelete: .cascade)
+                t.column("exercise_id", .text).notNull()
+                    .references("exercise", onDelete: .restrict)
+                t.column("position", .integer).notNull()
+                t.column("set_type", .text).notNull()
+                    .check(sql: "set_type IN ('warmup', 'working', 'drop', 'failure')")
+                t.column("reps", .integer).check { $0 >= 0 }
+                t.column("weight_kg", .double)                  // negative = assisted
+                t.column("duration_seconds", .double).check { $0 >= 0 }
+                t.column("rpe", .double).check { $0 >= 6 && $0 <= 10 }
+                t.column("rir", .integer).check { $0 >= 0 }
+                t.column("started_at", .datetime)   // null when only "Done" was tapped
+                t.column("ended_at", .datetime)     // null until the set is ticked
+                t.column("notes", .text)
+            }
+            try db.create(index: "set_log_on_session_exercise_position", on: "set_log",
+                          columns: ["session_exercise_id", "position"])
+            try db.create(index: "set_log_on_session", on: "set_log", columns: ["session_id"])
+            try db.create(index: "set_log_on_exercise_ended_at", on: "set_log",
+                          columns: ["exercise_id", "ended_at"])
+            try db.create(index: "set_log_on_ended_at", on: "set_log", columns: ["ended_at"])
+
+            try db.alter(table: "routine") { t in
+                t.add(column: "rest_seconds", .integer)
+            }
+            try db.alter(table: "routine_item") { t in
+                t.add(column: "tracking", .text)
+                t.add(column: "hold_seconds", .integer)
+                t.add(column: "rest_seconds", .integer)
+                t.add(column: "superset_group", .integer)
+            }
+        }
         return migrator
     }
 }
 
 public enum AppDatabaseError: Error, CustomStringConvertible {
     case appGroupUnavailable(String)
+    case unexpectedData(String)
 
     public var description: String {
         switch self {
         case .appGroupUnavailable(let id):
             "App Group \(id) is unavailable — check the target's App Groups capability."
+        case .unexpectedData(let table):
+            "Migration expected \(table) to be empty; nothing was changed."
         }
     }
 }

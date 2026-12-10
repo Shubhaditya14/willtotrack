@@ -14,6 +14,7 @@ final class AppModel {
 
     let database: AppDatabase
     let health: any HealthDataSource
+    let workout: WorkoutModel
     private(set) var seedStatus = SeedStatus.idle
     /// Bumped each time the app returns to the foreground; views restart database observations.
     private(set) var activations = 0
@@ -21,6 +22,7 @@ final class AppModel {
     init(database: AppDatabase, health: any HealthDataSource) {
         self.database = database
         self.health = health
+        self.workout = WorkoutModel(database: database)
     }
 
     /// Scene became active: resume the database and finish any seeding that was interrupted.

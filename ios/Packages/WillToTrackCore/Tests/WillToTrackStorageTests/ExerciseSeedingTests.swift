@@ -120,8 +120,10 @@ private let custom = Exercise(id: "custom:1", name: "Zercher RDL", equipment: .b
     try await db.writer.write { db in
         try db.execute(sql: """
             INSERT INTO workout_session (id, started_at, time_zone) VALUES ('s1', ?, 'Europe/London');
-            INSERT INTO set_log (id, session_id, exercise_id, position, set_type)
-            VALUES ('set1', 's1', 'hasaneyldrm:0002', 0, 'working');
+            INSERT INTO session_exercise (id, session_id, exercise_id, position, tracking)
+            VALUES ('e1', 's1', 'hasaneyldrm:0002', 0, 'weight_reps');
+            INSERT INTO set_log (id, session_id, session_exercise_id, exercise_id, position, set_type)
+            VALUES ('set1', 's1', 'e1', 'hasaneyldrm:0002', 0, 'working');
             """, arguments: [Date()])
     }
     let result = try await seed(db, library("v2", [entry("0001", "Squat")]))

@@ -63,6 +63,33 @@ reshape them safely.
 
 Seeding archives (rather than deletes) a stale dataset exercise that a set or routine references.
 
+`v4_workout_logging` (Strength step B):
+- `workout_session` + `name?`, `rest_ends_at?` (running rest timer; survives an app kill). In
+  progress = `ended_at IS NULL`; at most one.
+- `session_exercise` (id, session_id → workout_session CASCADE, exercise_id → exercise RESTRICT,
+  position, tracking [weight_reps|duration|assisted], rest_seconds?, superset_group?, notes?).
+  Index (session_id, position). Superset = same `superset_group` (UI later).
+- `set_log` rebuilt (it had never held data): + `session_exercise_id` NOT NULL → session_exercise
+  CASCADE, + `duration_seconds` (holds). `weight_kg` negative = assisted. A set is complete when
+  `ended_at` is set (✓); `started_at` only when "Start set" was tapped. Indexes
+  (session_exercise_id, position), session_id, (exercise_id, ended_at), ended_at.
+  `updateSet` writes only editable columns, never the timestamps.
+- `routine` + `rest_seconds?`; `routine_item` + `tracking?`, `hold_seconds?`, `rest_seconds?`,
+  `superset_group?` (routine editor, step C).
+- `app_meta` key `default_rest_seconds` (Settings; default 180).
+
+Workout rules:
+- "Previous" for set n = the nth completed set of that exercise in the most recent *finished*
+  session containing it (in workout order). New exercises are pre-filled with that many sets
+  (kg/reps/type copied); a first-time exercise gets one empty working set.
+- Rest = exercise override ?? routine rest ?? Settings default ?? 180 s; starts on ✓, ends with a
+  haptic in the app or a local notification when locked.
+- Finish removes never-ticked sets and exercises left without a completed set.
+- Volume = Σ kg × reps over completed non-warm-up sets with positive weight (assisted sets add 0).
+- Custom exercise = my name + "based on" an existing exercise: copies category, equipment and
+  muscles; demo = `alias` to the base's demo; `is_custom = 1`, id `custom:<UUID>`; names unique
+  (case-insensitive).
+
 ## Exercise library — bundled `exercises.json`
 
 Built by `scripts/import_exercises.py` from hasaneyldrm/exercises-dataset (text MIT; media

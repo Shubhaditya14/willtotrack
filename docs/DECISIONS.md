@@ -88,3 +88,12 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-10 — Navigation: tabs Today · Strength · Settings; the exercise library moves from its
   own tab to Strength ▸ Exercises and the in-workout "Add exercise" picker (no NavigationStack of
   its own, so either caller can host it).
+- 2026-12-10 — Strength work reordered by request: Start workout + logger first (step B), then
+  routines (C), PRs/trophies (E), history/exercise detail (F).
+- 2026-12-10 — Custom exercises are just a name "based on" an existing exercise (inherits muscles,
+  equipment, category, demo via alias) — no long form; created from the Add-exercise picker or
+  Strength ▸ Exercises.
+- 2026-12-10 — The database is the workout's single source of truth: every edit is written at once
+  (serialised in tap order) and the screen observes SQLite, so a force-quit loses nothing.
+- 2026-12-10 — Session RPE (Foster CR-10) is offered at Finish, with a "remind me in 30 min" option
+  to follow Foster's ~30-minute protocol; per-set RPE stays the separate RIR-based scale.

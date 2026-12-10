@@ -9,6 +9,7 @@ struct ExerciseLibraryView: View {
     @State private var exercises: [Exercise] = []
     @State private var filter = ExerciseFilter()
     @State private var loadError: String?
+    @State private var showNewExercise = false
 
     var body: some View {
         let shown = filter.apply(to: exercises)
@@ -20,13 +21,19 @@ struct ExerciseLibraryView: View {
         .listStyle(.plain)
         .overlay { emptyState(shownIsEmpty: shown.isEmpty) }
         .safeAreaInset(edge: .top) {
-            if filter.isActive { activeFilters(count: shown.count) }
+            if filter.isActive { ActiveFiltersBar(filter: $filter, count: shown.count) }
         }
         .navigationTitle("Exercises")
         .navigationDestination(for: Exercise.self) { ExerciseDetailView(exercise: $0) }
         .searchable(text: $filter.searchText, prompt: "Search \(exercises.count) exercises")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { filterMenu }
+            ToolbarItem(placement: .topBarTrailing) { ExerciseFilterMenu(filter: $filter) }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New exercise", systemImage: "plus") { showNewExercise = true }
+            }
+        }
+        .sheet(isPresented: $showNewExercise) {
+            NavigationStack { NewExerciseView(initialName: filter.searchText) { _ in } }
         }
         .task(id: app.activations) {
             // Restarted on every return to the foreground, in case suspension cut it off.
@@ -41,7 +48,28 @@ struct ExerciseLibraryView: View {
         }
     }
 
-    private var filterMenu: some View {
+    @ViewBuilder
+    private func emptyState(shownIsEmpty: Bool) -> some View {
+        if let loadError {
+            ContentUnavailableView("Can't load exercises", systemImage: "exclamationmark.triangle",
+                                   description: Text(loadError))
+        } else if case .failed(let message) = app.seedStatus, exercises.isEmpty {
+            ContentUnavailableView("Can't load the exercise library",
+                                   systemImage: "exclamationmark.triangle",
+                                   description: Text(message))
+        } else if exercises.isEmpty {
+            ProgressView("Preparing exercise library…")
+        } else if shownIsEmpty {
+            ContentUnavailableView.search(text: filter.searchText)
+        }
+    }
+}
+
+/// Primary-muscle and equipment filters (shared by the library and the Add-exercise picker).
+struct ExerciseFilterMenu: View {
+    @Binding var filter: ExerciseFilter
+
+    var body: some View {
         Menu {
             Picker("Primary muscle", selection: $filter.muscle) {
                 Text("Any muscle").tag(Muscle?.none)
@@ -64,10 +92,15 @@ struct ExerciseLibraryView: View {
                   ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
     }
+}
 
-    private func activeFilters(count: Int) -> some View {
+struct ActiveFiltersBar: View {
+    @Binding var filter: ExerciseFilter
+    let count: Int
+
+    var body: some View {
         let parts = [filter.muscle?.displayName, filter.equipment?.displayName].compactMap { $0 }
-        return HStack {
+        HStack {
             Text("\(parts.joined(separator: " · ")) — \(count) exercises")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -81,22 +114,6 @@ struct ExerciseLibraryView: View {
         .padding(.horizontal)
         .padding(.vertical, 6)
         .background(.bar)
-    }
-
-    @ViewBuilder
-    private func emptyState(shownIsEmpty: Bool) -> some View {
-        if let loadError {
-            ContentUnavailableView("Can't load exercises", systemImage: "exclamationmark.triangle",
-                                   description: Text(loadError))
-        } else if case .failed(let message) = app.seedStatus, exercises.isEmpty {
-            ContentUnavailableView("Can't load the exercise library",
-                                   systemImage: "exclamationmark.triangle",
-                                   description: Text(message))
-        } else if exercises.isEmpty {
-            ProgressView("Preparing exercise library…")
-        } else if shownIsEmpty {
-            ContentUnavailableView.search(text: filter.searchText)
-        }
     }
 }
 
