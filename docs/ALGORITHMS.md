@@ -60,12 +60,28 @@ consecutive samples, interval HR = mean of its two endpoint samples; intervals >
 data (not interpolated). Each result also returns `minutes_counted`; a workout whose HR covers
 < 50% of its duration is flagged "insufficient HR" in the UI instead of showing a near-zero load.
 **Daily strain = Σ Banister TRIMP of all workouts that day** (decided 2026-12-07). sRPE (§5) is
-stored and shown separately, never summed into strain. Non-workout activity is excluded (HR every
-few minutes outside workouts).
+stored and shown separately, never summed into strain — **except (decided 2026-12-10)** as a
+calibrated fallback for strength sessions without usable Watch HR (§1b). Non-workout activity is
+excluded (HR every few minutes outside workouts).
 **Validation (2026-12-09, notebook 02):** strength sessions score higher than my short runs, as
 expected from duration; Edwards ≈ 2× Banister (expected scale difference). Female constants give a near-constant
 +16% (ratio 1.10–1.24), so the sex setting changes scale, not shape. Flagging works: two Watch
 walks with no HR and one 270-min Lyfta session left running (10% HR coverage) were caught.
+
+## 1b. Strain score 0–100  `[OUR DESIGN]` `[PYTHON DONE]` (`metrics/scores.py`, fixtures `scores.json`)
+
+Daily load L (TRIMP AU) → 0–100 against my own history:
+`strain = min(100, 100 · ln(1 + L) / ln(1 + P95))`, P95 = 95th percentile (numpy "linear") of my
+training-day loads (L > 0) over the previous 90 days, today excluded.
+**Why:** Banister TRIMP grows exponentially with %HRR, so raw daily loads are right-skewed; a log
+map makes doubling the load add a constant number of points, puts typical training days
+mid-scale, and only my hardest ~5% of days reach 100. Personal reference so the scale means
+"for me". (Commercial strain scores are also log-shaped, but our constants are our own.)
+**Calibrating** until 14 training days exist in the window — the dial shows
+"Calibrating — N more training days", never a guessed number.
+**Strength sessions without usable HR** (HR coverage < 50%, or no Watch workout): their load is
+k · sRPE (§5), where k is a least-squares fit through the origin of TRIMP on sRPE over my strength
+sessions that have both (≥ 10 pairs; until then they add 0 and are flagged).
 
 ## 2. Acute vs chronic load — fitness-fatigue  `[PYTHON DONE]` (`metrics/load.py`, fixtures `load.json`)
 
@@ -105,7 +121,7 @@ of readings inside that night's sleep window; nights without one are missing (no
 is noisy. OPEN: require a persistence rule (e.g. ≥ 3 consecutive flagged days) before the UI
 shows an alert.
 
-## 4. Recovery score  `[OUR DESIGN]` `[PYTHON DONE — draft]` (`metrics/recovery.py`, fixtures `recovery.json`)
+## 4. Recovery score  `[OUR DESIGN]` `[PYTHON DONE — draft]` (`metrics/recovery.py`, fixtures `recovery.json`) — draft ported to Swift 2026-12-10, labelled "draft" in the app; OPEN fixes still pending
 
 No single published composite. Built from published components:
 - `z_hrv` = (last night's ln HRV − §3 baseline mean) / baseline SD
@@ -123,6 +139,21 @@ sick days. OPEN before Phase 5: (a) an HRV/RHR disagreement guard, (b) a robust 
 data, not short sleep.
 **Validation:** compare against how I feel (journal rating) and optionally Bevel's score
 (black-box comparison only).
+
+## 4b. Sleep score (% of need)  `[OUR DESIGN]` `[PYTHON DONE]` (`metrics/scores.py`)
+
+`need = max(420 min, median asleep minutes of my previous 60 nights)`; nights < 3 h count as
+missing (watch off), not short sleep. The 7 h floor is the AASM/SRS adult consensus (Watson NF et
+al. 2015, Sleep 38(6):843–844: ≥ 7 h for adults 18–60), so chronic short sleep can't redefine
+"enough". `sleep score = 100 · asleep / need` (not capped; the dial fills to 100).
+Night = the Apple Watch session ending most recently before noon (same rule as Today).
+**Calibrating** until 14 valid nights exist.
+
+**Today status line (display rules, `[OUR DESIGN]`):** built from the same inputs, no AI. Parts in
+order: HRV vs band ("HRV below/above your normal range" when the 7-day ln-HRV is outside the §3
+band), RHR vs 60-day baseline ("RHR +4 bpm" when |Δ| ≥ 3 bpm), sleep vs need ("short on sleep"
+when < 85%), then advice from recovery: < 34 "take it easier today", 34–66 "train as planned, keep
+intensity in check", ≥ 67 "good day to push". Calibrating inputs are left out of the sentence.
 
 ## 5. Session RPE (strength load)  `[PYTHON DONE]` (`metrics/load.py`, fixtures `load.json`)
 

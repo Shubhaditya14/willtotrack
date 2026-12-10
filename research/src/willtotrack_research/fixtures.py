@@ -21,6 +21,7 @@ from willtotrack_research.metrics import ALGO_VERSION
 from willtotrack_research.metrics.heart_rate import hr_max_tanaka, observed_hr_max, percent_hrr
 from willtotrack_research.metrics.hrv import hrv_baseline
 from willtotrack_research.metrics.journal import consistency, current_streak, group_difference
+from willtotrack_research.metrics.scores import sleep_need, sleep_score, srpe_trimp_factor, strain_score
 from willtotrack_research.metrics.set_cost import set_costs
 from willtotrack_research.metrics.load import fitness_fatigue, session_rpe_load
 from willtotrack_research.metrics.recovery import hrr60, recovery_score, z_score
@@ -287,6 +288,35 @@ def set_cost_fixture() -> dict:
     ]}
 
 
+def scores_fixture() -> dict:
+    rng = np.random.default_rng(21)
+    history = [0.0 if d % 3 == 2 else round(float(rng.gamma(4.0, 20.0)), 3) for d in range(90)]
+    nights = [round(float(v), 1) for v in rng.normal(445, 35, 60)] + [95.0, 120.0]   # two watch-off nights
+    pairs = [(round(float(s), 2), round(float(0.12 * s + rng.normal(0, 6)), 2)) for s in rng.uniform(200, 600, 12)]
+    return {
+        "strain_score": [
+            _case("typical_day", strain_score, load=80.0, previous_loads=history),
+            _case("rest_day", strain_score, load=0.0, previous_loads=history),
+            _case("above_reference_capped", strain_score, load=5000.0, previous_loads=history),
+            _case("calibrating", strain_score, load=50.0, previous_loads=[60.0] * 10 + [0.0] * 30),
+        ],
+        "sleep_need": [
+            _case("own_median_above_floor", sleep_need, previous_asleep_min=nights),
+            _case("short_sleeper_gets_floor", sleep_need, previous_asleep_min=[360.0 + i for i in range(30)]),
+            _case("calibrating", sleep_need, previous_asleep_min=[430.0] * 9 + [100.0] * 20),
+        ],
+        "sleep_score": [
+            _case("on_need", sleep_score, asleep_min=450.0, need_min=450.0),
+            _case("short", sleep_score, asleep_min=360.0, need_min=450.0),
+            _case("no_need_yet", sleep_score, asleep_min=360.0, need_min=None),
+        ],
+        "srpe_trimp_factor": [
+            _case("twelve_pairs", srpe_trimp_factor, pairs=pairs),
+            _case("too_few", srpe_trimp_factor, pairs=pairs[:9]),
+        ],
+    }
+
+
 BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "heart_rate": (heart_rate_fixture, "Shared inputs (Tanaka 2001, Karvonen 1957, observed HRmax [OUR DESIGN])"),
     "trimp": (trimp_fixture, "§1 Banister 1991 / Edwards 1993 TRIMP"),
@@ -296,6 +326,7 @@ BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "strength": (strength_fixture, "§9 e1RM (Epley 1985, Brzycki 1993)"),
     "journal": (journal_fixture, "§10 journal insights: moving block bootstrap (Künsch 1989), streaks"),
     "set_cost": (set_cost_fixture, "§6 per-set cost [OUR DESIGN]: %HRR (Karvonen 1957), HRR60 (Cole 1999)"),
+    "scores": (scores_fixture, "§1b strain score, §4b sleep score [OUR DESIGN]; sleep floor Watson 2015"),
 }
 
 

@@ -120,3 +120,9 @@ Format: date — decision — why. Append, don't rewrite.
   "—" rather than an estimated window. §6 OPEN params set: 30 s baseline, 0.05 HRR·min drift floor.
 - 2026-12-10 — Shared HR inputs, Banister TRIMP and HRR60 ported to Swift (WillToTrackAlgorithms)
   ahead of Phase 5 because §6 needs them; all match the Python fixtures.
+- 2026-12-10 — Supersedes part of 2026-12-07: strength sessions without usable Watch HR count toward
+  strain via a calibrated sRPE→TRIMP factor (fit through the origin on my own paired sessions, ≥ 10
+  pairs). TRIMP stays the unit; sRPE is otherwise still separate.
+- 2026-12-10 — Today dials: strain 0–100 = log against my 90-day 95th percentile; sleep = % of
+  max(7 h, 60-night median); recovery = the §4 draft ported now, labelled "draft". Every score shows
+  "Calibrating — N more …" until its history minimum is met.

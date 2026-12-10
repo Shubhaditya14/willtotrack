@@ -237,3 +237,38 @@ def test_next_set_cuts_the_window_so_hrr60_needs_a_full_minute():
     first, second = set_costs(sets, times, hr, hr_rest=55.0, hr_max=190.0)
     assert first["hrr60_bpm"] is None                  # next set starts 40 s after the end
     assert second["hrr60_bpm"] is not None
+
+
+# --- §1b / §4b Today scores ---------------------------------------------------------------------
+
+from willtotrack_research.metrics.scores import (  # noqa: E402
+    sleep_need, sleep_score, srpe_trimp_factor, strain_score)
+
+
+def test_strain_is_log_scaled_against_my_95th_percentile():
+    history = [100.0] * 20 + [0.0] * 70
+    r = strain_score(100.0, history)
+    assert r["reference"] == 100.0 and r["score"] == pytest.approx(100.0)
+    half = strain_score(math.sqrt(101.0) - 1, history)["score"]      # ln(1+x) = ½ ln(101)
+    assert half == pytest.approx(50.0)
+    assert strain_score(0.0, history)["score"] == 0.0
+    assert strain_score(10_000.0, history)["score"] == 100.0           # capped
+
+
+def test_strain_calibrates_until_14_training_days():
+    r = strain_score(50.0, [60.0] * 13 + [0.0] * 50)
+    assert r["score"] is None and r["calibrating_remaining"] == 1
+
+
+def test_sleep_need_has_a_7h_floor_and_ignores_watch_off_nights():
+    assert sleep_need([480.0] * 20)["need_min"] == 480.0
+    assert sleep_need([360.0] * 20)["need_min"] == 420.0
+    r = sleep_need([450.0] * 13 + [60.0] * 30)
+    assert r["need_min"] is None and r["calibrating_remaining"] == 1
+    assert sleep_score(420.0, 420.0) == 100.0 and sleep_score(None, 420.0) is None
+
+
+def test_srpe_factor_is_a_fit_through_the_origin():
+    pairs = [(s, 0.1 * s) for s in range(100, 1100, 100)]               # exactly TRIMP = 0.1 · sRPE
+    assert srpe_trimp_factor(pairs) == pytest.approx(0.1)
+    assert srpe_trimp_factor(pairs[:9]) is None
