@@ -104,5 +104,5 @@ ios/
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
 **Phase 1 — HealthKit hello-world + GRDB database (Prompt 1B next).**
-Phase 0 done 2026-12-10: Xcode project with all four targets builds; app runs on my iPhone. The Watch
-app runs in the watchOS simulator only — Xcode can't see my physical Watch yet (to fix later).
+Phase 0 done 2026-12-10: Xcode project with all four targets builds; the empty app runs on my iPhone
+(iOS 27) and my Apple Watch Series 10 (watchOS 27).

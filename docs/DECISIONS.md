@@ -54,3 +54,6 @@ Format: date — decision — why. Append, don't rewrite.
   verified by `xcodebuild`.
 - 2026-12-10 — Physical Watch runs deferred; the watchOS simulator is used until Xcode can see my
   Watch (iPhone is connected, Watch doesn't appear in Devices).
+- 2026-12-10 — Supersedes the Watch deferral above: the Watch now appears in Xcode and the app runs
+  on it (Series 10, watchOS 27.0.1). The "Could not get trait set for device Watch7,11" asset
+  warning is harmless.
