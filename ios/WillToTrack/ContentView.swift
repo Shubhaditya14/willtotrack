@@ -13,7 +13,7 @@ struct ContentView: View {
             Image(systemName: "globe")
                 .imageScale(.large)
                 .foregroundStyle(.tint)
-            Text("Hello, world!")
+            Text("In brightest day in blackest night no evil shall espace my sight let those who worship evil's might beware my power green lanterns light")
         }
         .padding()
     }
