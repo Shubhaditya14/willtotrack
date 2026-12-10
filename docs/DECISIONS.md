@@ -126,3 +126,6 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-10 — Today dials: strain 0–100 = log against my 90-day 95th percentile; sleep = % of
   max(7 h, 60-night median); recovery = the §4 draft ported now, labelled "draft". Every score shows
   "Calibrating — N more …" until its history minimum is met.
+- 2026-12-10 — Today redesign: three dials + rule-based status line + trend cards + Explain sheets;
+  history recomputed on foreground (no HealthKit background delivery yet — needs a capability
+  checkbox and may not be allowed on a free Personal Team).

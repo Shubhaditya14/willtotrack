@@ -205,8 +205,18 @@ units even where the DB column doesn't (`duration_seconds` → `duration_s`, `rh
   HR), profile (date of birth, sex). Not yet: beat-to-beat HR series and workout GPS routes.
 - Zipped with Foundation's NSFileCoordinator (`.forUploading`) — no dependency, no network.
 
+`v8_daily_scores` (Phase 5): `daily_metrics` + rhr_baseline_sd, hrv_rolling/lower/upper/flag,
+sleep_baseline(_sd), recovery_calibrating, strain_score/reference/calibrating, sleep_need,
+sleep_score, sleep_calibrating. New `workout_load` (id = HK UUID or `session:<id>`, date, start, end,
+activity, source hr|srpe|none, load AU, hr_coverage, session_id, computed_at, algo_version).
+`DailyMetricsPipeline` (iOS app): first run backfills 365 days from HealthKit; later runs re-read
+the last 7 days and recompute the whole series from stored inputs (`WillToTrackAlgorithms.DailySeries`,
+same as research `metrics/daily.py`). Runs when the app comes to the foreground (≤ every 10 min) or on
+pull-to-refresh. No background delivery yet.
+
 ## Widget snapshot — JSON file in App Group (not SQLite)
 `widget_snapshot.json` written by the app after each recompute; widgets read only this file.
+Fields: date, generated_at, recovery / strain / sleep {value, calibratingRemaining}, status.
 Avoids SQLite file locks in the shared container (iOS kills suspended apps holding them, 0xdead10cc).
 Interactive App Intents (e.g. ✓ Creatine) may do one small journal write via WillToTrackStorage.
 The same snapshot is sent to the Watch via WatchConnectivity for complications.

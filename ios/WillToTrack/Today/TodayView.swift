@@ -1,286 +1,238 @@
 import SwiftUI
 import WillToTrackModels
+import WillToTrackStorage
 
-/// Latest resting HR, HRV, VO2 max and last night's sleep from Apple Health.
+/// Today: recovery / strain / sleep dials, a plain-English status line, trend cards, and an
+/// Explain sheet behind every dial and card. Previous days via ◀ ▶, the date picker or a swipe.
 /// Long-press the "Today" title for the database debug screen.
 struct TodayView: View {
     @Environment(AppModel.self) private var app
-    @State private var phase = Phase.loading
+    @State private var access = Access.checking
     @State private var showDebug = false
+    @State private var all: [DailyMetrics] = []
+    @State private var selected = JournalDay.string(.now)
+    @State private var loads: [WorkoutLoad] = []
+    @State private var vo2: [HealthSample] = []
+    @State private var journal: (answered: Int, total: Int) = (0, 0)
+    @State private var explaining: ExplainTopic?
 
-    enum Phase {
-        case loading, unavailable, needsPermission
-        case ready(TodayValues)
-        case failed(String)
-    }
+    enum Access { case checking, unavailable, needsPermission, granted }
+
+    private var day: DailyMetrics? { all.first { $0.date == selected } }
+    private var isToday: Bool { selected == JournalDay.string(.now) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
-                    content
+                    switch access {
+                    case .checking:
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                    case .unavailable:
+                        ContentUnavailableView("Apple Health isn't available", systemImage: "heart.slash",
+                                               description: Text("This device doesn't support HealthKit."))
+                    case .needsPermission:
+                        connectCard
+                    case .granted:
+                        pipelineStatus
+                        dials
+                        Text(day.map(TodayStatus.line) ?? "No data for this day yet.")
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        cards
+                    }
                 }
                 .padding()
             }
-            .refreshable { await load() }
+            .refreshable { await app.refreshDailyMetrics(force: true) }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showDebug) {
-                NavigationStack { DatabaseDebugView() }
-            }
+            .sheet(isPresented: $showDebug) { NavigationStack { DatabaseDebugView() } }
+            .sheet(item: $explaining) { topic in ExplainSheet(topic: topic, day: day, loads: loads) }
         }
-        .task(id: app.activations) { await load() }   // also refreshes on return to the app
+        .task(id: app.activations) { await checkAccess() }
+        .task(id: app.activations) {
+            do {
+                for try await days in app.database.observeDailyMetrics() { all = days }
+            } catch {}
+        }
+        .task(id: selected) { await loadDay() }
+        .task(id: app.dailyStatus) { await loadDay() }
     }
 
+    // MARK: Header and day navigation
+
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text("Today")
-                .font(.largeTitle.bold())
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                DatePicker("Day", selection: Binding(
+                    get: { JournalDay.interval(selected)?.start ?? .now },
+                    set: { selected = JournalDay.string($0) }), in: ...Date(), displayedComponents: .date)
+                    .labelsHidden()
+                Text(isToday ? "Today" : "Earlier")
+                    .font(.largeTitle.bold())
+                    .contentShape(Rectangle())
+                    .onLongPressGesture { showDebug = true }
+                    .accessibilityAction(named: "Show database info") { showDebug = true }
+            }
+            Spacer()
+            HStack(spacing: 4) {
+                Button("Previous day", systemImage: "chevron.left") { shift(-1) }
+                Button("Next day", systemImage: "chevron.right") { shift(1) }.disabled(isToday)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
         }
-        .contentShape(Rectangle())
-        .onLongPressGesture { showDebug = true }
-        .accessibilityAction(named: "Show database info") { showDebug = true }
+    }
+
+    private func shift(_ days: Int) {
+        guard let next = JournalDay.adding(days, to: selected),
+              next <= JournalDay.string(.now) else { return }
+        selected = next
     }
 
     @ViewBuilder
-    private var content: some View {
-        switch phase {
-        case .loading:
-            ProgressView().frame(maxWidth: .infinity, minHeight: 200)
-        case .unavailable:
-            ContentUnavailableView(
-                "Apple Health isn't available", systemImage: "heart.slash",
-                description: Text("This device doesn't support HealthKit."))
-        case .needsPermission:
-            connectCard
+    private var pipelineStatus: some View {
+        switch app.dailyStatus {
+        case .running(let progress):
+            HStack(spacing: 10) {
+                if let fraction = progress.fraction { ProgressView(value: fraction).frame(width: 60) } else { ProgressView() }
+                Text(all.isEmpty ? "Reading your last year of Health data… \(progress.message)" : progress.message)
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Couldn't read Apple Health", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Try again") { Task { await load() } }
-            }
-        case .ready(let values):
-            readyContent(values)
+            Text("Couldn't update: \(message)").font(.caption).foregroundStyle(.red)
+        case .idle, .done:
+            EmptyView()
         }
     }
 
-    private var connectCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "heart.text.square.fill")
-                .font(.largeTitle)
-                .foregroundStyle(.pink)
-            Text("Connect Apple Health").font(.title2.bold())
-            Text("WillToTrack reads your heart rate, HRV, VO2 max, sleep, workouts and a few other "
-                 + "values to compute your own metrics. It never writes to Health and nothing "
-                 + "leaves this iPhone.")
-                .foregroundStyle(.secondary)
-            Button("Connect Apple Health") { Task { await connect() } }
-                .buttonStyle(.borderedProminent)
+    // MARK: Dials
+
+    private var dials: some View {
+        HStack(alignment: .top) {
+            Button { explaining = .recovery } label: {
+                ScoreDial(title: "RECOVERY", value: day?.recovery, isPercent: true,
+                          color: ScoreDial.recoveryColor(day?.recovery),
+                          calibratingRemaining: day?.recoveryCalibrating ?? 14, calibratingUnit: "nights")
+            }
+            Button { explaining = .strain } label: {
+                ScoreDial(title: "STRAIN", value: day?.strainScore, isPercent: false, color: .blue,
+                          calibratingRemaining: day?.strainCalibrating ?? 14, calibratingUnit: "training days")
+            }
+            Button { explaining = .sleep } label: {
+                ScoreDial(title: "SLEEP", value: day?.sleepScore, isPercent: true, color: .indigo,
+                          calibratingRemaining: day?.sleepCalibrating ?? 14, calibratingUnit: "nights")
+            }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .buttonStyle(.plain)
+        .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
+            if drag.translation.width > 60 { shift(-1) } else if drag.translation.width < -60 { shift(1) }
+        })
     }
 
-    private func readyContent(_ values: TodayValues) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                MetricCard(title: "Resting HR", systemImage: "heart.fill", reading: values.rhr,
-                           format: { $0.formatted(.number.precision(.fractionLength(0))) })
-                MetricCard(title: "HRV (SDNN)", systemImage: "waveform.path.ecg",
-                           reading: values.hrv,
-                           format: { $0.formatted(.number.precision(.fractionLength(0))) })
-                MetricCard(title: "VO2 max", systemImage: "lungs.fill", reading: values.vo2,
-                           format: { $0.formatted(.number.precision(.fractionLength(1))) })
+    // MARK: Cards
+
+    private var recent: [DailyMetrics] {
+        guard let end = all.firstIndex(where: { $0.date == selected }) else { return [] }
+        return Array(all[max(0, end - 59)...end])
+    }
+
+    private var cards: some View {
+        VStack(spacing: 12) {
+            TodayCard(title: "HRV vs your normal range", systemImage: "waveform.path.ecg", onTap: { explaining = .hrv }) {
+                if recent.contains(where: { $0.hrvLower != nil }) {
+                    HRVBandChart(days: recent)
+                } else {
+                    Text("The normal range appears after 14 nights of HRV.").font(.caption).foregroundStyle(.secondary)
+                }
             }
-            SleepCard(reading: values.sleep)
-            if values.anyEmpty {
-                Text("A value stays empty when nothing has been recorded yet, or when access to it "
-                     + "is off — HealthKit doesn't tell apps which types you declined. Check the "
-                     + "Health app ▸ your profile picture ▸ Apps ▸ WillToTrack.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            TodayCard(title: "Resting heart rate", systemImage: "heart.fill", onTap: { explaining = .rhr }) {
+                if let rhr = day?.rhr {
+                    Text("\(Int(rhr.rounded())) bpm" + (day?.rhrBaseline.map { " · baseline \(Int($0.rounded()))" } ?? ""))
+                        .font(.headline)
+                }
+                RHRChart(days: recent)
+            }
+            TodayCard(title: "Fitness · Fatigue · Form", systemImage: "chart.line.uptrend.xyaxis", onTap: { explaining = .load }) {
+                if let d = day {
+                    Text("Form \(d.form.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always())))")
+                        .font(.headline)
+                }
+                LoadChart(days: Array(all.prefix(through: all.firstIndex { $0.date == selected } ?? all.count - 1).suffix(90)))
+            }
+            TodayCard(title: "VO2 max", systemImage: "lungs.fill", onTap: { explaining = .vo2 }) {
+                if let last = vo2.last {
+                    Text("\(last.value.formatted(.number.precision(.fractionLength(1)))) mL/kg/min").font(.headline)
+                    VO2Chart(samples: vo2)
+                } else {
+                    Text("No VO2 max estimates yet.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            TodayCard(title: isToday ? "Today's workouts" : "Workouts", systemImage: "figure.run",
+                      onTap: { explaining = .workouts }) {
+                if loads.isEmpty {
+                    Text("No workouts.").font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(loads) { load in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(load.activity.replacingOccurrences(of: "_", with: " ").capitalized).font(.subheadline)
+                            Text("\(load.start.formatted(date: .omitted, time: .shortened)) · \(load.source.label)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("+\(Int(load.load.rounded())) AU").font(.subheadline.monospacedDigit())
+                    }
+                }
+            }
+            TodayCard(title: "Journal", systemImage: "checklist", onTap: { app.selectedTab = .journal }) {
+                Text(journal.total == 0 ? "Open the Journal tab to start your check-in."
+                     : "\(journal.answered) of \(journal.total) answered for \(isToday ? "today" : selected)")
+                    .font(.subheadline)
             }
         }
     }
 
     // MARK: Loading
 
-    private func load() async {
-        let health = app.health
-        guard health.isAvailable else {
-            phase = .unavailable
-            return
-        }
-        do {
-            if try await health.authorizationRequest() == .shouldRequest {
-                phase = .needsPermission
-                return
-            }
-        } catch {
-            phase = .failed(error.localizedDescription)
-            return
-        }
-        async let rhr = Self.reading { try await health.latestRestingHeartRate() }
-        async let hrv = Self.reading { try await health.latestHeartRateVariability() }
-        async let vo2 = Self.reading { try await health.latestVO2Max() }
-        async let sleep = Self.reading { try await health.lastNightSleep(now: .now) }
-        phase = .ready(TodayValues(rhr: await rhr, hrv: await hrv, vo2: await vo2, sleep: await sleep))
-    }
-
-    private func connect() async {
-        do {
-            try await app.health.requestReadAuthorization()
-        } catch {
-            phase = .failed(error.localizedDescription)
-            return
-        }
-        await load()
-    }
-
-    /// One card's result: a failure in one query doesn't hide the others.
-    nonisolated private static func reading<T: Sendable>(
-        _ fetch: @Sendable () async throws -> T?
-    ) async -> Reading<T> {
-        do {
-            return try await fetch().map(Reading.value) ?? .empty
-        } catch {
-            return .failed(error.localizedDescription)
-        }
-    }
-}
-
-enum Reading<Value: Sendable>: Sendable {
-    case value(Value)
-    case empty
-    case failed(String)
-
-    var isEmpty: Bool {
-        if case .empty = self { true } else { false }
-    }
-}
-
-struct TodayValues: Sendable {
-    var rhr: Reading<HealthSample>
-    var hrv: Reading<HealthSample>
-    var vo2: Reading<HealthSample>
-    var sleep: Reading<SleepNight>
-
-    var anyEmpty: Bool { rhr.isEmpty || hrv.isEmpty || vo2.isEmpty || sleep.isEmpty }
-}
-
-// MARK: - Cards
-
-private struct MetricCard: View {
-    let title: String
-    let systemImage: String
-    let reading: Reading<HealthSample>
-    let format: (Double) -> String
-
-    var body: some View {
-        CardBox(title: title, systemImage: systemImage) {
-            switch reading {
-            case .value(let sample):
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(format(sample.value))
-                        .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                        .monospacedDigit()
-                    Text(sample.unit).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Text("\(timestamp(sample.date)) · \(sample.source)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            case .empty:
-                Text("No data yet").font(.title3).foregroundStyle(.secondary)
-            case .failed(let message):
-                Text("Couldn't read").font(.title3).foregroundStyle(.red)
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-private struct SleepCard: View {
-    let reading: Reading<SleepNight>
-
-    var body: some View {
-        CardBox(title: "Last night's sleep", systemImage: "bed.double.fill") {
-            switch reading {
-            case .value(let night):
-                Text(duration(night.asleep))
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                    .monospacedDigit()
-                HStack(spacing: 12) {
-                    ForEach(SleepStage.allCases, id: \.self) { stage in
-                        if let seconds = night.stages[stage], seconds > 0 {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(stage.displayName).font(.caption).foregroundStyle(.secondary)
-                                Text(duration(seconds)).font(.subheadline.weight(.medium))
-                                    .monospacedDigit()
-                            }
-                        }
-                    }
-                }
-                Text("\(night.start.formatted(date: .omitted, time: .shortened)) – "
-                     + "\(timestamp(night.end)) · \(night.source)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            case .empty:
-                Text("No sleep recorded").font(.title3).foregroundStyle(.secondary)
-            case .failed(let message):
-                Text("Couldn't read").font(.title3).foregroundStyle(.red)
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-private struct CardBox<Content: View>: View {
-    let title: String
-    let systemImage: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: systemImage)
-                .font(.subheadline.weight(.semibold))
+    private var connectCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: "heart.text.square.fill").font(.largeTitle).foregroundStyle(.pink)
+            Text("Connect Apple Health").font(.title2.bold())
+            Text("WillToTrack reads your heart rate, HRV, VO2 max, sleep, workouts and a few other values to compute "
+                 + "your own recovery, strain and sleep scores. It never writes to Health and nothing leaves this iPhone.")
                 .foregroundStyle(.secondary)
-            content
+            Button("Connect Apple Health") {
+                Task {
+                    try? await app.health.requestReadAuthorization()
+                    await checkAccess()
+                    await app.refreshDailyMetrics(force: true)
+                }
+            }
+            .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
         .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
     }
+
+    private func checkAccess() async {
+        guard app.health.isAvailable else { return access = .unavailable }
+        access = (try? await app.health.authorizationRequest()) == .shouldRequest ? .needsPermission : .granted
+    }
+
+    private func loadDay() async {
+        loads = (try? await app.database.workoutLoads(date: selected)) ?? []
+        if vo2.isEmpty {
+            vo2 = (try? await app.health.vo2MaxSamples(from: Date().addingTimeInterval(-365 * 86_400))) ?? []
+        }
+        let items = ((try? await app.database.journalItems()) ?? []).filter(\.active)
+        let answered = Set(((try? await app.database.journalEntries()) ?? []).filter { $0.date == selected }.map(\.itemID))
+        journal = (items.filter { answered.contains($0.id) }.count, items.count)
+    }
 }
 
-/// "Today 6:41 AM", "Yesterday 11:02 PM" or "8 Dec, 7:15 AM".
-private func timestamp(_ date: Date) -> String {
-    let calendar = Calendar.current
-    let time = date.formatted(date: .omitted, time: .shortened)
-    if calendar.isDateInToday(date) { return "Today \(time)" }
-    if calendar.isDateInYesterday(date) { return "Yesterday \(time)" }
-    return date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
-}
-
-/// "7h 15m".
-private func duration(_ seconds: TimeInterval) -> String {
-    let minutes = Int((seconds / 60).rounded())
-    return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
-}
-
-#Preview("Data") {
+#Preview {
     TodayView().environment(AppModel.preview())
-}
-
-#Preview("No data") {
-    TodayView().environment(AppModel.preview(health: FakeHealthDataSource(hasData: false)))
-}
-
-#Preview("First launch") {
-    TodayView().environment(AppModel.preview(health: FakeHealthDataSource(request: .shouldRequest)))
 }

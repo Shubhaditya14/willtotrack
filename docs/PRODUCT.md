@@ -13,6 +13,12 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 ## Modules
 
 ### 1. Today (home)
+- **Built 2026-12-10:** three animated dials — RECOVERY (0–100%, red < 34, yellow 34–66, green
+  ≥ 67), STRAIN (0–100), SLEEP (% of need) — each "Calibrating — N more …" until its history minimum;
+  a rule-based status line; cards for HRV vs normal range, resting HR, fitness/fatigue/form, VO2
+  max, the day's workouts with their strain contribution, and journal status. Tap any dial/card →
+  Explain sheet (inputs, formula in words, ALGORITHMS.md source, data-quality notes). Previous days
+  via ◀ ▶, the date picker or a swipe on the dials. Pull to refresh recomputes.
 - Recovery score, strain so far, last night's sleep, resting HR, HRV vs baseline.
 - Each score tappable → shows inputs and formula ("why is it 62%?").
 
