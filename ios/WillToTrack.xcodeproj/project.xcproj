@@ -10,15 +10,69 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "Packages/WillToTrackCore",
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "WillToTrack", "target-membership": [ "WillToTrack" ] },
     { "kind": "folder", "path": "WillToTrackWatch", "target-membership": [ "WillToTrackWatch" ] },
     {
+      "kind": "folder",
+      "path": "WillToTrackWidgets",
+      "target-membership": [
+        "WillToTrackWidgetsExtension",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WillToTrackWidgetsExtension",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "WillToTrackWatchWidgets",
+      "target-membership": [
+        "WillToTrackWatchWidgetsExtension",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WillToTrackWatchWidgetsExtension",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Frameworks",
+      "children": [
+        {
+          "path": "/System/Library/Frameworks/WidgetKit.framework",
+          "target-membership": [
+            "WillToTrackWidgetsExtension/frameworks",
+            "WillToTrackWatchWidgetsExtension/frameworks",
+          ],
+        }, {
+          "path": "/System/Library/Frameworks/SwiftUI.framework",
+          "target-membership": [
+            "WillToTrackWidgetsExtension/frameworks",
+            "WillToTrackWatchWidgetsExtension/frameworks",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/WillToTrack.app", "id": "C2C2C4B730C9723A00C90342", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/WillToTrackWatch.app", "id": "C2ACEAA130C97918004C3014", "type": "wrapper.application", "index": false, "target-membership": [ { "build-phase": "WillToTrack/copy/Embed Watch Content", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/WillToTrackWidgetsExtension.appex", "id": "C2A5F31B30CA87A500124FE9", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "WillToTrack/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/WillToTrackWatchWidgetsExtension.appex", "id": "C2A5F33330CA87D700124FE9", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "WillToTrackWatch/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -30,6 +84,7 @@
       "product-type": "application",
       "dependencies": [
         "WillToTrackWatch",
+        "WillToTrackWidgetsExtension",
       ],
       "build-phases": [
         "compile-sources",
@@ -40,16 +95,38 @@
           "name": "Embed Watch Content",
           "bundle-base-path": "build-products-directory",
           "relative-path": "$(CONTENTS_FOLDER_PATH)/Watch",
+        }, {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackAlgorithms",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackModels",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackStorage",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_ENTITLEMENTS": "WillToTrack/WillToTrack.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "QYYPZA4GY7",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_KEY_NSHealthShareUsageDescription": "WillToTrack reads your health data on this device only. Nothing is sent anywhere.",
+        "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "WillToTrack saves workouts you log to Apple Health on this device only. Nothing is sent anywhere.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
@@ -63,12 +140,13 @@
         "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.shubhaditya.willtotrack",
         "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
       },
     }, {
@@ -76,20 +154,46 @@
       "id": "C2ACEAA030C97918004C3014",
       "product": "Products/WillToTrackWatch.app",
       "product-type": "application",
+      "dependencies": [
+        "WillToTrackWatchWidgetsExtension",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackAlgorithms",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackModels",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackStorage",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_ENTITLEMENTS": "WillToTrackWatch/WillToTrackWatch.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "QYYPZA4GY7",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "WillToTrackWatch",
+        "INFOPLIST_KEY_NSHealthShareUsageDescription": "WillToTrack reads your health data on this device only. Nothing is sent anywhere.",
+        "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "WillToTrack saves workouts you log to Apple Health on this device only. Nothing is sent anywhere.",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown",
         "INFOPLIST_KEY_WKCompanionAppBundleIdentifier": "com.shubhaditya.willtotrack",
         "LD_RUNPATH_SEARCH_PATHS": [
@@ -99,6 +203,7 @@
         "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.shubhaditya.willtotrack.watchkitapp",
         "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
         "SDKROOT": "watchos",
         "SKIP_INSTALL": "YES",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
@@ -106,9 +211,117 @@
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "4",
         "WATCHOS_DEPLOYMENT_TARGET": "26",
+      },
+    }, {
+      "name": "WillToTrackWidgetsExtension",
+      "id": "C2A5F31A30CA87A500124FE9",
+      "product": "Products/WillToTrackWidgetsExtension.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackModels",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackStorage",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
+        "CODE_SIGN_ENTITLEMENTS": "WillToTrackWidgets/WillToTrackWidgetsExtension.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "QYYPZA4GY7",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "WillToTrackWidgets/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "WillToTrackWidgets",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@executable_path/../../../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.shubhaditya.willtotrack.widgets",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
+        "SDKROOT": "iphoneos",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "6.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "WillToTrackWatchWidgetsExtension",
+      "id": "C2A5F33230CA87D700124FE9",
+      "product": "Products/WillToTrackWatchWidgetsExtension.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackModels",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WillToTrackCore",
+          "product-name": "WillToTrackStorage",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
+        "CODE_SIGN_ENTITLEMENTS": "WillToTrackWatchWidgets/WillToTrackWatchWidgetsExtension.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "QYYPZA4GY7",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "WillToTrackWatchWidgets/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "WillToTrackWatchWidgets",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+          "@executable_path/../../../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.shubhaditya.willtotrack.watchkitapp.widgets",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
+        "SDKROOT": "watchos",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "6.0",
+        "TARGETED_DEVICE_FAMILY": "4",
+        "WATCHOS_DEPLOYMENT_TARGET": "26.0",
       },
     },
   ],
