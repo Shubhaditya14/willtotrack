@@ -139,15 +139,9 @@ extension AppDatabase {
                 guard let exercise = try Exercise.fetchOne(db, key: exerciseID) else {
                     throw WorkoutError.notFound
                 }
-                let lastTracking = try String.fetchOne(db, sql: """
-                    SELECT e.tracking FROM session_exercise e
-                    JOIN workout_session s ON s.id = e.session_id
-                    WHERE e.exercise_id = ? AND s.ended_at IS NOT NULL
-                    ORDER BY s.started_at DESC LIMIT 1
-                    """, arguments: [exerciseID]).flatMap(ExerciseTracking.init(rawValue:))
                 let item = SessionExercise(
                     sessionID: sessionID, exerciseID: exerciseID, position: position,
-                    tracking: lastTracking ?? .suggested(for: exercise))
+                    tracking: try Self.lastTracking(exerciseID, db) ?? .suggested(for: exercise))
                 try item.insert(db)
                 position += 1
 

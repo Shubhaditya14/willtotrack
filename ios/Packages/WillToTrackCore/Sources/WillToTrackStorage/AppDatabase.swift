@@ -286,6 +286,17 @@ public struct AppDatabase: Sendable {
                 t.add(column: "superset_group", .integer)
             }
         }
+        // Routines (Strength step C): order in "My Routines", and targets copied into a workout.
+        migrator.registerMigration("v5_routines") { db in
+            try db.alter(table: "routine") { t in
+                t.add(column: "position", .integer).notNull().defaults(to: 0)
+            }
+            try db.alter(table: "session_exercise") { t in
+                t.add(column: "target_rep_min", .integer)
+                t.add(column: "target_rep_max", .integer)
+                t.add(column: "target_hold_seconds", .integer)
+            }
+        }
         return migrator
     }
 }

@@ -24,6 +24,10 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
   used first, "New exercise based on …"). Set table SET · PREVIOUS · KG · REPS · RPE · ✓, pre-filled
   from last time; tracking per exercise: weight × reps, time (holds), assisted (−kg). Minimise to a
   "Resume workout" bar on every tab. Finish → session RPE (now, or reminder in 30 min) → summary.
+- **My Routines** (pinned under Exercises on the Strength tab): create/edit (name, notes, rest,
+  exercises with sets × rep range or hold, rest override, notes), duplicate, delete, reorder.
+  Tap → preview → Start routine loads every exercise and set. After a workout: Save as routine /
+  Update routine.
 - Workout logging: sets × reps × weight, RPE/RIR, set type (warmup/working/drop/failure), notes.
 - Precise set **start/end timestamps** (needed for per-set HR metrics).
 - Auto rest timer, routines/templates pre-filled from last session.

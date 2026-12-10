@@ -90,6 +90,21 @@ Workout rules:
   muscles; demo = `alias` to the base's demo; `is_custom = 1`, id `custom:<UUID>`; names unique
   (case-insensitive).
 
+`v5_routines` (Strength step C): `routine.position` (order in My Routines); `session_exercise` +
+`target_rep_min?`, `target_rep_max?`, `target_hold_seconds?` (copied from the routine at start).
+
+Routine rules:
+- New routine exercise defaults: 3 × 8–12 reps (timed moves 3 × 30 s), rest = routine default.
+- Start routine → session named after it with `routine_id`; per exercise: last time's warm-ups on
+  top, then `target_sets` working sets pre-filled from last time's working sets (extras copy the
+  last); tracking = item ?? last used ?? suggested; rest/targets/notes copied. Empty reps boxes show
+  the target range as a hint.
+- Rest = exercise (routine item) ?? routine ?? Settings ?? 180 s.
+- "Save as routine" = finished workout's exercises, order, completed working-set counts and rep
+  range (min–max reps done); links the session to it. "Update routine" = same, but keeps rep range,
+  hold, rest and notes for exercises already in the routine; exercises not done are removed.
+- Deleting a routine keeps its workouts (`routine_id` set to NULL).
+
 ## Exercise library — bundled `exercises.json`
 
 Built by `scripts/import_exercises.py` from hasaneyldrm/exercises-dataset (text MIT; media

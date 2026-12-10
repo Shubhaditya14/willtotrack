@@ -104,10 +104,15 @@ public struct SessionExercise: Codable, Hashable, Identifiable, Sendable {
     /// Exercises sharing a group number form a superset (not used by the UI yet).
     public var supersetGroup: Int?
     public var notes: String?
+    /// Targets copied from the routine when it was started (nil for an empty workout).
+    public var targetRepMin: Int?
+    public var targetRepMax: Int?
+    public var targetHoldSeconds: Int?
 
     public init(id: String = UUID().uuidString, sessionID: String, exerciseID: String,
                 position: Int, tracking: ExerciseTracking, restSeconds: Int? = nil,
-                supersetGroup: Int? = nil, notes: String? = nil) {
+                supersetGroup: Int? = nil, notes: String? = nil, targetRepMin: Int? = nil,
+                targetRepMax: Int? = nil, targetHoldSeconds: Int? = nil) {
         self.id = id
         self.sessionID = sessionID
         self.exerciseID = exerciseID
@@ -116,6 +121,9 @@ public struct SessionExercise: Codable, Hashable, Identifiable, Sendable {
         self.restSeconds = restSeconds
         self.supersetGroup = supersetGroup
         self.notes = notes
+        self.targetRepMin = targetRepMin
+        self.targetRepMax = targetRepMax
+        self.targetHoldSeconds = targetHoldSeconds
     }
 
     public enum CodingKeys: String, CodingKey {
@@ -124,6 +132,9 @@ public struct SessionExercise: Codable, Hashable, Identifiable, Sendable {
         case exerciseID = "exercise_id"
         case restSeconds = "rest_seconds"
         case supersetGroup = "superset_group"
+        case targetRepMin = "target_rep_min"
+        case targetRepMax = "target_rep_max"
+        case targetHoldSeconds = "target_hold_seconds"
     }
 }
 

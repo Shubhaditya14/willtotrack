@@ -41,6 +41,8 @@ struct SetRow: View {
     let number: String
     let previous: PreviousSet?
     let tracking: ExerciseTracking
+    /// Routine target shown in an empty reps/seconds box ("8–12").
+    var targetHint: String? = nil
     let workout: WorkoutModel
 
     @State private var weight = ""
@@ -65,12 +67,12 @@ struct SetRow: View {
                 .onTapGesture { usePrevious() }
                 .accessibilityHint("Copies last time's values")
             if tracking == .duration {
-                numberField($seconds, field: .seconds, keyboard: .numberPad)
+                numberField($seconds, field: .seconds, keyboard: .numberPad, hint: targetHint)
                     .frame(width: SetColumns.weight + 6 + SetColumns.reps)
             } else {
-                numberField($weight, field: .weight, keyboard: .decimalPad)
+                numberField($weight, field: .weight, keyboard: .decimalPad, hint: nil)
                     .frame(width: SetColumns.weight)
-                numberField($reps, field: .reps, keyboard: .numberPad)
+                numberField($reps, field: .reps, keyboard: .numberPad, hint: targetHint)
                     .frame(width: SetColumns.reps)
             }
             rpeMenu.frame(width: SetColumns.rpe)
@@ -135,8 +137,8 @@ struct SetRow: View {
     }
 
     private func numberField(_ text: Binding<String>, field: Field,
-                             keyboard: UIKeyboardType) -> some View {
-        TextField("–", text: text)
+                             keyboard: UIKeyboardType, hint: String?) -> some View {
+        TextField(hint ?? "–", text: text)
             .keyboardType(keyboard)
             .multilineTextAlignment(.center)
             .font(.body.monospacedDigit())

@@ -4,7 +4,8 @@ import Testing
 @testable import WillToTrackModels
 @testable import WillToTrackStorage
 
-private let allMigrations = ["v1", "v2_exercise_aliases", "v3_phase1b_tables", "v4_workout_logging"]
+private let allMigrations = ["v1", "v2_exercise_aliases", "v3_phase1b_tables", "v4_workout_logging",
+                             "v5_routines"]
 private let dataModelTables = [
     "app_meta", "cardio_template", "daily_metrics", "exercise", "journal_entry", "journal_item",
     "routine", "routine_item", "session_exercise", "set_log", "set_metrics", "workout_session",

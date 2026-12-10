@@ -163,7 +163,11 @@ private struct ExerciseSection: View {
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, set in
                 SetRow(set: set, number: numbers[index],
                        previous: index < entry.previous.count ? entry.previous[index] : nil,
-                       tracking: entry.item.tracking, workout: workout)
+                       tracking: entry.item.tracking,
+                       targetHint: set.setType == .warmup ? nil : RoutineTarget.placeholder(
+                           repMin: entry.item.targetRepMin, repMax: entry.item.targetRepMax,
+                           holdSeconds: entry.item.targetHoldSeconds, tracking: entry.item.tracking),
+                       workout: workout)
                     .listRowBackground(set.isCompleted ? Color.green.opacity(0.14) : nil)
                     .swipeActions(edge: .trailing) {
                         Button("Delete", systemImage: "trash", role: .destructive) {
@@ -190,8 +194,7 @@ private struct ExerciseSection: View {
                         .font(.headline)
                         .foregroundStyle(.tint)
                         .multilineTextAlignment(.leading)
-                    Text("Rest \(WorkoutFormat.rest(entry.item.restSeconds ?? defaultRest))"
-                         + (entry.item.restSeconds == nil ? " (default)" : ""))
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -202,6 +205,19 @@ private struct ExerciseSection: View {
         }
         .textCase(nil)
         .padding(.bottom, 4)
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if let target = RoutineTarget.placeholder(
+            repMin: entry.item.targetRepMin, repMax: entry.item.targetRepMax,
+            holdSeconds: entry.item.targetHoldSeconds, tracking: entry.item.tracking) {
+            parts.append(entry.item.tracking == .duration ? "Target \(target) s" : "Target \(target) reps")
+        }
+        parts.append("Rest \(WorkoutFormat.rest(entry.item.restSeconds ?? defaultRest))"
+                     + (entry.item.restSeconds == nil ? " (default)" : ""))
+        if let notes = entry.item.notes, !notes.isEmpty { parts.append(notes) }
+        return parts.joined(separator: " · ")
     }
 
     private var optionsMenu: some View {
@@ -357,6 +373,10 @@ struct WorkoutSummaryView: View {
     let onDone: () -> Void
     @Environment(AppModel.self) private var app
     @State private var detail: ActiveWorkout?
+    @State private var routineName: String?
+    @State private var showSaveAs = false
+    @State private var newRoutineName = ""
+    @State private var routineMessage: String?
 
     var body: some View {
         List {
@@ -385,14 +405,58 @@ struct WorkoutSummaryView: View {
                         }
                     }
                 }
+                Section {
+                    if let routineName, detail.session.routineID != nil {
+                        Button("Update “\(routineName)” with these changes",
+                               systemImage: "arrow.triangle.2.circlepath") {
+                            Task {
+                                try? await app.database.updateRoutineFromWorkout(sessionID: finished.sessionID)
+                                routineMessage = "“\(routineName)” now matches this workout."
+                            }
+                        }
+                    }
+                    Button("Save as new routine", systemImage: "square.and.arrow.down") {
+                        newRoutineName = detail.session.name ?? ""
+                        showSaveAs = true
+                    }
+                } footer: {
+                    if let routineMessage {
+                        Text(routineMessage)
+                    } else {
+                        Text("Routines keep the exercises, their order and how many sets you did.")
+                    }
+                }
             }
+        }
+        .alert("Save as routine", isPresented: $showSaveAs) {
+            TextField("Routine name", text: $newRoutineName)
+            Button("Save") {
+                Task {
+                    do {
+                        let routine = try await app.database.saveWorkoutAsRoutine(
+                            sessionID: finished.sessionID, name: newRoutineName)
+                        routineMessage = "Saved “\(routine.name)” to My Routines."
+                        await load()
+                    } catch {
+                        routineMessage = String(describing: error)
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
         }
         .navigationTitle("Summary")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone) }
         }
-        .task { detail = try? await app.database.workout(sessionID: finished.sessionID) }
+        .task { await load() }
+    }
+
+    private func load() async {
+        detail = try? await app.database.workout(sessionID: finished.sessionID)
+        if let id = detail?.session.routineID {
+            routineName = try? await app.database.routine(id: id)?.routine.name
+        }
     }
 
     private func bestSetLine(_ entry: ActiveWorkout.Entry) -> String {

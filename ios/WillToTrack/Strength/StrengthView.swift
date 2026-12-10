@@ -9,6 +9,9 @@ struct StrengthView: View {
     @Environment(AppModel.self) private var app
     @State private var exerciseCount: Int?
     @State private var recent: [SessionListItem] = []
+    @State private var routines: [RoutineSummary] = []
+    @State private var showNewRoutine = false
+    @State private var routineToDelete: RoutineSummary?
 
     var body: some View {
         NavigationStack {
@@ -36,6 +39,40 @@ struct StrengthView: View {
                         }
                     }
                 }
+                Section {
+                    ForEach(routines) { summary in
+                        NavigationLink {
+                            RoutinePreviewView(routineID: summary.id)
+                        } label: {
+                            RoutineRow(summary: summary)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                routineToDelete = summary
+                            }
+                            Button("Duplicate", systemImage: "plus.square.on.square") {
+                                Task { _ = try? await app.database.duplicateRoutine(id: summary.id) }
+                            }
+                            .tint(.indigo)
+                        }
+                    }
+                    .onMove { offsets, destination in
+                        var ids = routines.map(\.id)
+                        ids.move(fromOffsets: offsets, toOffset: destination)
+                        Task { try? await app.database.reorderRoutines(ids) }
+                    }
+                    Button {
+                        showNewRoutine = true
+                    } label: {
+                        Label("New routine", systemImage: "plus.circle.fill")
+                    }
+                } header: {
+                    HStack {
+                        Text("My Routines")
+                        Spacer()
+                        if routines.count > 1 { EditButton().font(.caption) }
+                    }
+                }
                 Section("Recent workouts") {
                     if recent.isEmpty {
                         Text("Finished workouts show up here.")
@@ -51,6 +88,26 @@ struct StrengthView: View {
                 }
             }
             .navigationTitle("Strength")
+            .sheet(isPresented: $showNewRoutine) {
+                NavigationStack { RoutineEditorView() }
+            }
+            .confirmationDialog("Delete “\(routineToDelete?.routine.name ?? "")”?",
+                                isPresented: Binding(get: { routineToDelete != nil },
+                                                     set: { if !$0 { routineToDelete = nil } }),
+                                titleVisibility: .visible) {
+                Button("Delete routine", role: .destructive) {
+                    if let id = routineToDelete?.id {
+                        Task { try? await app.database.deleteRoutine(id: id) }
+                    }
+                }
+            } message: {
+                Text("Workouts you already did from it are kept.")
+            }
+            .task(id: app.activations) {
+                do {
+                    for try await items in app.database.observeRoutines() { routines = items }
+                } catch {}
+            }
             .task(id: app.seedStatus) {
                 exerciseCount = try? await app.database.exerciseCount()
             }
@@ -86,6 +143,25 @@ struct StrengthView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+        }
+    }
+}
+
+private struct RoutineRow: View {
+    let summary: RoutineSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(summary.routine.name).font(.headline)
+            Text("\(summary.exerciseNames.count) exercises · \(summary.totalSets) sets")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !summary.exerciseNames.isEmpty {
+                Text(summary.exerciseNames.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
         }
     }
 }

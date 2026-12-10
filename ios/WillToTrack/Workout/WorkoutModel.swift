@@ -45,6 +45,12 @@ final class WorkoutModel {
         await RestNotifications.requestPermission()
     }
 
+    func startRoutine(_ routineID: String) async {
+        await run { try await self.database.startRoutine(id: routineID) }
+        if lastError == nil { isPresented = true }
+        await RestNotifications.requestPermission()
+    }
+
     func addExercises(_ ids: [String]) async {
         guard let session = active?.session else { return }
         await run { try await self.database.addExercises(ids, to: session.id) }

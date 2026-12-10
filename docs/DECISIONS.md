@@ -97,3 +97,6 @@ Format: date — decision — why. Append, don't rewrite.
   (serialised in tap order) and the screen observes SQLite, so a force-quit loses nothing.
 - 2026-12-10 — Session RPE (Foster CR-10) is offered at Finish, with a "remind me in 30 min" option
   to follow Foster's ~30-minute protocol; per-set RPE stays the separate RIR-based scale.
+- 2026-12-10 — Routines store targets (sets, rep range or hold, rest, notes); starting one copies
+  targets into the workout and pre-fills values from last time, so a routine never goes stale
+  on weights. "Update routine" keeps my rep ranges and drops exercises I skipped.
