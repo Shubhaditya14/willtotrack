@@ -39,3 +39,18 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-09 — Minimum iOS 26 / watchOS 26 (was 18 / 11) — personal app; my iPhone runs iOS 27 and
   Watch watchOS 26+, so fewer availability checks and native access to iOS 26 / watchOS 26 APIs
   (incl. Smart Stack relevance widgets and controls for Phase 8).
+- 2026-12-10 — Bundle ID prefix `com.shubhaditya14.willtotrack` (+ `.watchkitapp`, `.widgets`,
+  `.watchkitapp.widgets`) and App Group `group.com.shubhaditya14.willtotrack` —
+  `com.shubhaditya.willtotrack` is already registered by another developer account.
+- 2026-12-10 — Swift 6 language mode on all four targets; app targets keep Xcode's defaults
+  (MainActor default isolation, approachable concurrency).
+- 2026-12-10 — Entitlements: HealthKit (no clinical records, no background delivery) on both apps,
+  App Group on all four targets, no Background Modes until a feature needs them (HealthKit
+  background delivery in Phase 5/8, workout processing on the Watch in Phase 9).
+- 2026-12-10 — Widget extensions link only WillToTrackModels + WillToTrackStorage; Algorithms is
+  linked into the two apps only — widgets display precomputed values and never compute.
+- 2026-12-10 — Xcode 27 project format (`project.xcproj`) with folder-synchronized groups. Project
+  changes go through Xcode; mechanical text edits (renames/find-replace) only with Xcode closed,
+  verified by `xcodebuild`.
+- 2026-12-10 — Physical Watch runs deferred; the watchOS simulator is used until Xcode can see my
+  Watch (iPhone is connected, Watch doesn't appear in Devices).

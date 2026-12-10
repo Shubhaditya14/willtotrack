@@ -41,6 +41,9 @@ It will never be on the App Store. It is installed from Xcode onto my own iPhone
   source of truth for our own database.
 - **Python** (in `research/`) for prototyping algorithms on my real Apple Health export.
 - No other third-party dependencies without asking me first.
+- **Identifiers:** bundle IDs `com.shubhaditya14.willtotrack` (iOS app), `.watchkitapp` (Watch app),
+  `.widgets` (iOS widgets), `.watchkitapp.widgets` (complications); App Group
+  `group.com.shubhaditya14.willtotrack` on all four targets.
 
 ## Repo layout
 
@@ -100,4 +103,6 @@ ios/
 ## Current phase
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
-**Phase 0 — research & setup**
+**Phase 1 — HealthKit hello-world + GRDB database (Prompt 1B next).**
+Phase 0 done 2026-12-10: Xcode project with all four targets builds; app runs on my iPhone. The Watch
+app runs in the watchOS simulator only — Xcode can't see my physical Watch yet (to fix later).
