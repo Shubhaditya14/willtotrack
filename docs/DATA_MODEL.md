@@ -172,6 +172,23 @@ Mapping rules (judgment calls are printed by the script for review):
   band, bodyweight, medicine_ball, exercise_ball, foam_roller, cardio_machine, other.
 - `category`: strength (incl. powerlifting), olympic, strongman, plyometrics, stretching, cardio.
 
+## Export (Phase 3)
+
+`WillToTrackStorage/Export/ExportRegistry.swift` is the column registry: every dataset, column,
+type, unit and description. README.md in each export is generated from it; tests fail if a column
+lacks a description or if any SQLite column is missing from the registry. Export column names carry
+units even where the DB column doesn't (`duration_seconds` → `duration_s`, `rhr` → `rhr_bpm`).
+
+- Zip = one file per dataset + README.md + manifest.json (app version, export time, time zone, UTC
+  offset, range, row counts, current algo_version and algo_versions present per computed dataset).
+- Timestamps ISO-8601 with the export time zone's offset (`+05:30`); dates `YYYY-MM-DD`; CSV RFC 4180
+  with CRLF, empty = null, lists joined ` | `; JSON arrays of objects in column order.
+- Date range filters activity (workouts/sets by workout start, Health samples by start, daily
+  tables by date); reference tables (exercises, routines, journal items, settings) are always whole.
+- Apple Health: quantity types, sleep stages, mindful sessions, workouts (energy, distance, avg/max
+  HR), profile (date of birth, sex). Not yet: beat-to-beat HR series and workout GPS routes.
+- Zipped with Foundation's NSFileCoordinator (`.forUploading`) — no dependency, no network.
+
 ## Widget snapshot — JSON file in App Group (not SQLite)
 `widget_snapshot.json` written by the app after each recompute; widgets read only this file.
 Avoids SQLite file locks in the shared container (iOS kills suspended apps holding them, 0xdead10cc).

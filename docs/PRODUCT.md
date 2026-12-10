@@ -64,6 +64,10 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Evening reminder notification; "same as yesterday" quick fill.
 
 ### 7. Export
+- Settings ▸ Export data: datasets (every SQLite table, the joined `sets_with_exercise`, every
+  Apple Health type we read), range 7d/30d/90d/1y/All, CSV or JSON, one-tap "Export everything";
+  one zip with README.md + manifest.json, shared via the share sheet (Files, AirDrop). Progress +
+  cancel; Health data streamed in batches.
 - Pick metrics + date range → CSV or JSON via share sheet.
 - Includes HealthKit-derived data, our computed metrics, workouts, sets, journal.
 - One-tap "everything" export.

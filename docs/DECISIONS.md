@@ -103,3 +103,7 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-10 — Muscle map = radar chart of weekly / per-workout sets per muscle group using the §9
   fractional rule (primary 1, secondary 0.5; ticked non-warm-up sets). 10 spokes rolled up from the
   20 muscles, each set counted once per spoke; full 20-muscle bars underneath.
+- 2026-12-10 — Phase 3 export built before Phase 2 steps E/F by request. README is generated from
+  a code registry (tests enforce full column coverage); timestamps use the export time zone's offset
+  (sessions also keep their own `time_zone` column); zipping via NSFileCoordinator (no dependency).
+  Beat-to-beat HR series and workout GPS routes are listed as "not exported yet".

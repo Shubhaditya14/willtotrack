@@ -29,6 +29,13 @@ struct SettingsView: View {
                         Text(message).font(.footnote).foregroundStyle(.red)
                     }
                 }
+                Section("Data") {
+                    NavigationLink {
+                        ExportView()
+                    } label: {
+                        Label("Export data", systemImage: "square.and.arrow.up.on.square")
+                    }
+                }
                 Section {
                     NavigationLink("Attributions") { AttributionsView() }
                 }

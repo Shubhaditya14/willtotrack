@@ -103,8 +103,9 @@ ios/
 ## Current phase
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
-**Phase 2 — 2.1–2.2 done, Phase 1B reconciled; next: 2.3 custom exercises.**
-Phase 0 done 2026-12-10 (app runs on my iPhone and Apple Watch). Phase 2 was started before 1B;
-1B was reconciled 2026-12-10 with additive migration `v3_phase1b_tables`, HealthKit read access and
-the Today screen. Still to build in Phase 2: custom exercises (2.3), logger (2.4), routines +
-history (2.5).
+**Phase 3 export built (2026-12-10, awaiting a device test); Phase 2 strength still open: PRs +
+trophies (step E) and history editing + exercise charts (step F).**
+Phase 0 done 2026-12-10. Phase 2 before 1B, reconciled with additive migrations (v3+). Strength
+done: library + aliases/extras, custom exercises (name based on another), workout logger with rest
+timer, routines, muscle map. Export: Settings ▸ Export data (registry in
+`WillToTrackStorage/Export/ExportRegistry.swift`).
