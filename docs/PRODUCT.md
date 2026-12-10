@@ -4,6 +4,12 @@
 Replace Bevel with a private app I fully control: no AI, no cloud, every number explainable,
 every byte exportable.
 
+## Navigation
+
+Tabs: **Today · Strength · Settings**. The exercise library is not a tab: it opens from
+Strength ▸ Exercises (browse, create custom exercises) and from the "Add exercise" picker inside a
+workout or routine. A "Resume workout" banner shows on every tab while a workout is in progress.
+
 ## Modules
 
 ### 1. Today (home)

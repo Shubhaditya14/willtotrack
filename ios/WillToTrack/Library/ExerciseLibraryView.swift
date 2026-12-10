@@ -2,6 +2,8 @@ import SwiftUI
 import WillToTrackModels
 import WillToTrackStorage
 
+/// Browse, search and filter all exercises. Lives inside the caller's NavigationStack
+/// (Strength ▸ Exercises; later the "Add exercise" picker), so it has no stack of its own.
 struct ExerciseLibraryView: View {
     @Environment(AppModel.self) private var app
     @State private var exercises: [Exercise] = []
@@ -10,23 +12,21 @@ struct ExerciseLibraryView: View {
 
     var body: some View {
         let shown = filter.apply(to: exercises)
-        NavigationStack {
-            List(shown) { exercise in
-                NavigationLink(value: exercise) {
-                    ExerciseRow(exercise: exercise, matchedAlias: filter.matchedAlias(exercise))
-                }
+        List(shown) { exercise in
+            NavigationLink(value: exercise) {
+                ExerciseRow(exercise: exercise, matchedAlias: filter.matchedAlias(exercise))
             }
-            .listStyle(.plain)
-            .overlay { emptyState(shownIsEmpty: shown.isEmpty) }
-            .safeAreaInset(edge: .top) {
-                if filter.isActive { activeFilters(count: shown.count) }
-            }
-            .navigationTitle("Library")
-            .navigationDestination(for: Exercise.self) { ExerciseDetailView(exercise: $0) }
-            .searchable(text: $filter.searchText, prompt: "Search \(exercises.count) exercises")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { filterMenu }
-            }
+        }
+        .listStyle(.plain)
+        .overlay { emptyState(shownIsEmpty: shown.isEmpty) }
+        .safeAreaInset(edge: .top) {
+            if filter.isActive { activeFilters(count: shown.count) }
+        }
+        .navigationTitle("Exercises")
+        .navigationDestination(for: Exercise.self) { ExerciseDetailView(exercise: $0) }
+        .searchable(text: $filter.searchText, prompt: "Search \(exercises.count) exercises")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { filterMenu }
         }
         .task(id: app.activations) {
             // Restarted on every return to the foreground, in case suspension cut it off.
@@ -131,7 +131,7 @@ struct ExerciseRow: View {
 
 #Preview {
     let app = AppModel.preview()
-    ExerciseLibraryView()
+    NavigationStack { ExerciseLibraryView() }
         .environment(app)
         .task { await app.seedIfNeeded() }
 }

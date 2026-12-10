@@ -85,3 +85,6 @@ Format: date — decision — why. Append, don't rewrite.
   `HealthKitDataSource`; everything else uses the `HealthDataSource` protocol and plain values.
 - 2026-12-10 — Today "last night" = Apple Watch sleep session (3 h gap split, as in research) ending
   most recently before noon today — a display rule; the metric day boundary stays OPEN.
+- 2026-12-10 — Navigation: tabs Today · Strength · Settings; the exercise library moves from its
+  own tab to Strength ▸ Exercises and the in-workout "Add exercise" picker (no NavigationStack of
+  its own, so either caller can host it).

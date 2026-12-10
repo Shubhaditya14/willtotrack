@@ -6,8 +6,8 @@ struct RootView: View {
             Tab("Today", systemImage: "heart.text.square") {
                 TodayView()
             }
-            Tab("Library", systemImage: "dumbbell") {
-                ExerciseLibraryView()
+            Tab("Strength", systemImage: "dumbbell") {
+                StrengthView()
             }
             Tab("Settings", systemImage: "gearshape") {
                 SettingsView()
