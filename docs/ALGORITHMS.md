@@ -22,6 +22,8 @@ Items marked **OPEN** must be decided (and recorded in DECISIONS.md) before that
 - **Biological sex** (for Banister constants) is an explicit app setting — it is not set in Health.
 - **Day boundary / timezone:** OPEN. Prototype convention: a night belongs to the local date you
   woke up; sleep-window HRV is attributed to that date. Store timestamps in UTC + timezone.
+  (The Today screen's "last night" — the sleep session ending most recently before noon — is a
+  display rule, not this metric boundary.)
 
 ## Observed data characteristics (my export, 2026-12-09)
 

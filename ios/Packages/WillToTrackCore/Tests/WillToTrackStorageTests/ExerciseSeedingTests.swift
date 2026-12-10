@@ -113,6 +113,23 @@ private let custom = Exercise(id: "custom:1", name: "Zercher RDL", equipment: .b
     #expect(try await db.exercise(id: "custom:1") != nil)
 }
 
+@Test func staleExercisesUsedByWorkoutsAreArchivedNotDeleted() async throws {
+    let db = try AppDatabase.inMemory()
+    _ = try await seed(db, library("v1", [entry("0001", "Squat"), entry("0002", "Deadlift"),
+                                          entry("0003", "Lunge")]))
+    try await db.writer.write { db in
+        try db.execute(sql: """
+            INSERT INTO workout_session (id, started_at, time_zone) VALUES ('s1', ?, 'Europe/London');
+            INSERT INTO set_log (id, session_id, exercise_id, position, set_type)
+            VALUES ('set1', 's1', 'hasaneyldrm:0002', 0, 'working');
+            """, arguments: [Date()])
+    }
+    let result = try await seed(db, library("v2", [entry("0001", "Squat")]))
+    #expect(result == SeedResult(removed: 1, archivedStale: 1))
+    #expect(try await fetch(db, "0002")?.archived == true)   // still there for history
+    #expect(try await fetch(db, "0003") == nil)
+}
+
 @Test func v2MigrationAddsEmptyAliasesToAnExistingV1Database() async throws {
     // My phone already ran v1; v2 must upgrade it in place.
     let queue = try DatabaseQueue()

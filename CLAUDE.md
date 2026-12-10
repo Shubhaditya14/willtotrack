@@ -103,6 +103,8 @@ ios/
 ## Current phase
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
-**Phase 1 — HealthKit hello-world + GRDB database (Prompt 1B next).**
-Phase 0 done 2026-12-10: Xcode project with all four targets builds; the empty app runs on my iPhone
-(iOS 27) and my Apple Watch Series 10 (watchOS 27).
+**Phase 2 — 2.1–2.2 done, Phase 1B reconciled; next: 2.3 custom exercises.**
+Phase 0 done 2026-12-10 (app runs on my iPhone and Apple Watch). Phase 2 was started before 1B;
+1B was reconciled 2026-12-10 with additive migration `v3_phase1b_tables`, HealthKit read access and
+the Today screen. Still to build in Phase 2: custom exercises (2.3), logger (2.4), routines +
+history (2.5).

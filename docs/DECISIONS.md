@@ -73,3 +73,15 @@ Format: date — decision — why. Append, don't rewrite.
   same-movement variants borrow a dataset demo via `demo_alias`.
 - 2026-12-10 — Reseeding deletes dataset rows that left the library (merged duplicates) unless
   custom or edited; once workouts reference exercises (Phase 2.4) those rows are archived instead.
+- 2026-12-10 — Phase 2 before 1B, reconciled via additive migrations: `v1` and
+  `v2_exercise_aliases` (already on my phone) are untouched; `v3_phase1b_tables` adds every remaining
+  DATA_MODEL table with foreign keys, CHECKs and date/session indexes. The DB was already in the App
+  Group (`group.com.shubhaditya14.willtotrack`), so no file move was needed; no workouts/sets/custom
+  exercises existed to preserve (the logger isn't built yet).
+- 2026-12-10 — Exercise references use ON DELETE RESTRICT; reseeding archives stale dataset
+  exercises that a set or routine uses instead of deleting them.
+- 2026-12-10 — HealthKit: read-only, one permission sheet for every DATA_MODEL read type plus date of
+  birth and biological sex (Phase 5 needs them). HealthKit is imported only by the iOS app target's
+  `HealthKitDataSource`; everything else uses the `HealthDataSource` protocol and plain values.
+- 2026-12-10 — Today "last night" = Apple Watch sleep session (3 h gap split, as in research) ending
+  most recently before noon today — a display rule; the metric day boundary stays OPEN.

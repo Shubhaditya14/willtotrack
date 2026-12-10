@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WillToTrackModels
 import WillToTrackStorage
 
 /// App-wide state shared through the SwiftUI environment.
@@ -12,12 +13,14 @@ final class AppModel {
     }
 
     let database: AppDatabase
+    let health: any HealthDataSource
     private(set) var seedStatus = SeedStatus.idle
     /// Bumped each time the app returns to the foreground; views restart database observations.
     private(set) var activations = 0
 
-    init(database: AppDatabase) {
+    init(database: AppDatabase, health: any HealthDataSource) {
         self.database = database
+        self.health = health
     }
 
     /// Scene became active: resume the database and finish any seeding that was interrupted.
@@ -48,8 +51,8 @@ final class AppModel {
         }
     }
 
-    /// In-memory database for SwiftUI previews.
-    static func preview() -> AppModel {
-        AppModel(database: try! AppDatabase.inMemory())
+    /// In-memory database and fake health data for SwiftUI previews.
+    static func preview(health: FakeHealthDataSource = FakeHealthDataSource()) -> AppModel {
+        AppModel(database: try! AppDatabase.inMemory(), health: health)
     }
 }

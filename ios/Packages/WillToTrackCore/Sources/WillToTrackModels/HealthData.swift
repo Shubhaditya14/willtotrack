@@ -1,0 +1,167 @@
+import Foundation
+
+/// One health reading as plain values, so nothing outside the iOS app target imports HealthKit.
+public struct HealthSample: Equatable, Sendable {
+    /// When the reading applies (HealthKit's end date).
+    public var date: Date
+    public var value: Double
+    public var unit: String
+    /// Device or app that recorded it, e.g. "Apple Watch".
+    public var source: String
+
+    public init(date: Date, value: Double, unit: String, source: String) {
+        self.date = date
+        self.value = value
+        self.unit = unit
+        self.source = source
+    }
+}
+
+public enum SleepStage: String, CaseIterable, Hashable, Sendable {
+    case core, deep, rem, unspecified, awake
+
+    public var isAsleep: Bool { self != .awake }
+
+    public var displayName: String {
+        switch self {
+        case .core: "Core"
+        case .deep: "Deep"
+        case .rem: "REM"
+        case .unspecified: "Asleep"
+        case .awake: "Awake"
+        }
+    }
+}
+
+/// One Apple Watch sleep-stage segment.
+public struct SleepSegment: Equatable, Sendable {
+    public var start: Date
+    public var end: Date
+    public var stage: SleepStage
+    public var source: String
+
+    public init(start: Date, end: Date, stage: SleepStage, source: String) {
+        self.start = start
+        self.end = end
+        self.stage = stage
+        self.source = source
+    }
+}
+
+/// A sleep session: consecutive segments with no gap longer than `sessionGap`.
+public struct SleepNight: Equatable, Sendable {
+    public var start: Date
+    public var end: Date
+    /// Seconds per stage.
+    public var stages: [SleepStage: TimeInterval]
+    public var source: String
+
+    public init(start: Date, end: Date, stages: [SleepStage: TimeInterval], source: String) {
+        self.start = start
+        self.end = end
+        self.stages = stages
+        self.source = source
+    }
+
+    /// Total time asleep (all stages except awake), in seconds.
+    public var asleep: TimeInterval {
+        stages.filter { $0.key.isAsleep }.values.reduce(0, +)
+    }
+
+    /// Same session split as research/health_data.py (SLEEP_SESSION_GAP = 3 h).
+    public static let sessionGap: TimeInterval = 3 * 3600
+
+    /// "Last night" for the Today screen: the session that ended most recently before noon today
+    /// (local time). Display rule only; the metric day boundary is still OPEN in ALGORITHMS.md.
+    public static func lastNight(from segments: [SleepSegment], now: Date,
+                                 calendar: Calendar = .current) -> SleepNight? {
+        guard let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) else {
+            return nil
+        }
+        return sessions(from: segments)
+            .filter { $0.end <= noon && $0.asleep > 0 }
+            .max { $0.end < $1.end }
+    }
+
+    static func sessions(from segments: [SleepSegment]) -> [SleepNight] {
+        var nights: [SleepNight] = []
+        for segment in segments.sorted(by: { $0.start < $1.start }) {
+            let seconds = segment.end.timeIntervalSince(segment.start)
+            if var last = nights.last, segment.start.timeIntervalSince(last.end) <= sessionGap {
+                last.end = max(last.end, segment.end)
+                last.stages[segment.stage, default: 0] += seconds
+                nights[nights.count - 1] = last
+            } else {
+                nights.append(SleepNight(start: segment.start, end: segment.end,
+                                         stages: [segment.stage: seconds], source: segment.source))
+            }
+        }
+        return nights
+    }
+}
+
+/// Whether the HealthKit permission sheet still needs to be shown.
+public enum HealthAuthorizationRequest: Sendable {
+    /// Never asked (or new types were added): show the sheet.
+    case shouldRequest
+    /// Already asked. HealthKit does not reveal which read types were allowed.
+    case alreadyRequested
+    case unknown
+}
+
+/// Read access to the health values the app needs. HealthKitDataSource (iOS app target)
+/// implements it on device; FakeHealthDataSource serves previews and tests.
+public protocol HealthDataSource: Sendable {
+    var isAvailable: Bool { get }
+    func authorizationRequest() async throws -> HealthAuthorizationRequest
+    /// Shows the system sheet for every read type at once. No write types.
+    func requestReadAuthorization() async throws
+    func latestRestingHeartRate() async throws -> HealthSample?
+    func latestHeartRateVariability() async throws -> HealthSample?
+    func latestVO2Max() async throws -> HealthSample?
+    func lastNightSleep(now: Date) async throws -> SleepNight?
+}
+
+/// Realistic sample values for SwiftUI previews and tests.
+public struct FakeHealthDataSource: HealthDataSource {
+    public var isAvailable: Bool
+    public var request: HealthAuthorizationRequest
+    public var hasData: Bool
+
+    public init(isAvailable: Bool = true, request: HealthAuthorizationRequest = .alreadyRequested,
+                hasData: Bool = true) {
+        self.isAvailable = isAvailable
+        self.request = request
+        self.hasData = hasData
+    }
+
+    public func authorizationRequest() async throws -> HealthAuthorizationRequest { request }
+    public func requestReadAuthorization() async throws {}
+
+    public func latestRestingHeartRate() async throws -> HealthSample? {
+        sample(52, "bpm", hoursAgo: 3)
+    }
+
+    public func latestHeartRateVariability() async throws -> HealthSample? {
+        sample(64, "ms", hoursAgo: 5)
+    }
+
+    public func latestVO2Max() async throws -> HealthSample? {
+        sample(47.8, "mL/kg/min", hoursAgo: 52)
+    }
+
+    public func lastNightSleep(now: Date) async throws -> SleepNight? {
+        guard hasData else { return nil }
+        let end = Calendar.current.date(bySettingHour: 6, minute: 55, second: 0, of: now) ?? now
+        let hour: TimeInterval = 3600
+        return SleepNight(start: end.addingTimeInterval(-7.6 * hour), end: end,
+                          stages: [.core: 3.9 * hour, .deep: 1.1 * hour, .rem: 1.75 * hour,
+                                   .awake: 0.5 * hour],
+                          source: "Apple Watch")
+    }
+
+    private func sample(_ value: Double, _ unit: String, hoursAgo: Double) -> HealthSample? {
+        hasData ? HealthSample(date: Date().addingTimeInterval(-hoursAgo * 3600), value: value,
+                               unit: unit, source: "Apple Watch") : nil
+    }
+}

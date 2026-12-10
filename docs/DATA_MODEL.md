@@ -6,7 +6,17 @@ Claude: refine this when implementing Phase 1–2. Keep it in sync with GRDB mig
 heartRate, restingHeartRate, heartRateVariabilitySDNN, heartRateRecoveryOneMinute,
 vo2Max, walkingHeartRateAverage, respiratoryRate, oxygenSaturation, sleepAnalysis (stages),
 stepCount, activeEnergyBurned, bodyMass, dietaryCaffeine, dietaryWater,
-numberOfAlcoholicBeverages, mindfulSession, workouts (+ HR series, routes).
+numberOfAlcoholicBeverages, mindfulSession, workouts (+ HR series, routes),
+characteristics dateOfBirth + biologicalSex (HRmax / TRIMP constants, Phase 5).
+
+All requested in one sheet by `HealthKitDataSource` (iOS app target — the only HealthKit importer);
+no write types yet. Other code uses the `HealthDataSource` protocol and plain values
+(`HealthSample`, `SleepSegment`, `SleepNight`) from WillToTrackModels.
+
+Today screen "last night": Apple Watch sleep-stage samples (source product type `Watch*`; iPhone
+In-Bed samples ignored) from the 48 h before noon, grouped into sessions split by gaps > 3 h (as in
+research `sleep_nights`); the session that ended most recently before noon today. Display rule only —
+the metric day boundary is still OPEN (ALGORITHMS.md).
 
 ## HealthKit (write)
 Strength workouts we log on phone (if no Apple Workout covered it), mindful minutes (optional).
@@ -26,18 +36,32 @@ are append-only (`v1`, `v2`, …); never edit one that has run on my phone.
   delete other rows no longer in the bundle (e.g. merged duplicates). From Phase 2.4, rows that
   workouts reference must be archived instead of deleted.
 
-Planned (later migrations):
-- `routine`, `routine_item` (exercise_id, order, target_sets, rep_range, notes)
-- `workout_session` (id, started_at, ended_at, routine_id?, session_rpe, hk_workout_uuid?, notes)
-- `set_log` (id, session_id, exercise_id, order, set_type, reps, weight_kg, rpe, rir,
-  started_at, ended_at, notes)
-- `set_metrics` (set_id, hr_rise, hr_cost, hrr60, drift, computed_at, algo_version)
-- `cardio_template` (id, name, structure JSON)
-- `daily_metrics` (date, rhr, rhr_baseline, hrv_ln, hrv_baseline, hrv_baseline_sd, strain,
-  srpe_load, fitness, fatigue, form, recovery, recovery_components JSON (each input, z-score, weight),
-  sleep_minutes, algo_version)
-- `journal_item` (id, name, kind [bool|time|amount|rating|note], unit, active, order)
-- `journal_entry` (date, item_id, value_bool, value_time, value_num, value_text)
+`v3_phase1b_tables` (Phase 2 ran before Phase 1B; reconciled additively). Ids are UUID strings;
+datetimes are UTC (GRDB `YYYY-MM-DD HH:MM:SS.SSS`); `date` columns are local calendar dates
+`YYYY-MM-DD`. Foreign keys are enforced (`PRAGMA foreign_keys`, GRDB default). `order` is spelled
+`position` (SQL keyword). These tables stay empty until their phase, so a later migration may still
+reshape them safely.
+- `routine` (id, name, notes?, created_at, updated_at)
+- `routine_item` (id, routine_id → routine CASCADE, exercise_id → exercise RESTRICT, position,
+  target_sets?, rep_min?, rep_max? [rep_min ≤ rep_max], notes?). Indexes (routine_id, position),
+  (exercise_id).
+- `workout_session` (id, started_at, ended_at?, time_zone, routine_id? → routine SET NULL,
+  session_rpe? [0–10, CR-10], hk_workout_uuid?, notes?). Indexes started_at, routine_id.
+- `set_log` (id, session_id → workout_session CASCADE, exercise_id → exercise RESTRICT, position,
+  set_type [warmup|working|drop|failure], reps? ≥ 0, weight_kg?, rpe? [6–10], rir? ≥ 0,
+  started_at? (null when only "Done" was tapped), ended_at?, notes?). Indexes
+  (session_id, position), (exercise_id, ended_at), ended_at.
+- `set_metrics` (set_id PK → set_log CASCADE, hr_rise?, hr_cost?, hrr60?, drift?, computed_at,
+  algo_version)
+- `cardio_template` (id, name, structure JSON, created_at, updated_at)
+- `daily_metrics` (date PK, rhr, rhr_baseline, hrv_ln, hrv_baseline, hrv_baseline_sd, strain,
+  srpe_load, fitness, fatigue, form, recovery, recovery_components JSON (each input, z-score,
+  weight), sleep_minutes, computed_at, algo_version)
+- `journal_item` (id, name, kind [bool|time|amount|rating|note], unit?, active, position)
+- `journal_entry` (date, item_id → journal_item RESTRICT, value_bool?, value_time?, value_num?,
+  value_text?; PK (date, item_id), index item_id)
+
+Seeding archives (rather than deletes) a stale dataset exercise that a set or routine references.
 
 ## Exercise library — bundled `exercises.json`
 

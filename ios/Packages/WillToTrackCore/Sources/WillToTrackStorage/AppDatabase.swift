@@ -15,20 +15,36 @@ public struct AppDatabase: Sendable {
     /// The on-device database in the App Group container:
     /// `<group container>/Database/willtotrack.sqlite`.
     public static func openShared() throws -> AppDatabase {
-        guard let container = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: AppGroup.identifier)
-        else { throw AppDatabaseError.appGroupUnavailable(AppGroup.identifier) }
-        let folder = container.appending(path: "Database", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let container = appGroupContainer else {
+            throw AppDatabaseError.appGroupUnavailable(AppGroup.identifier)
+        }
+        return try open(inGroupContainer: container)
+    }
 
+    /// The App Group container folder, or nil if the entitlement is missing.
+    public static var appGroupContainer: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.identifier)
+    }
+
+    /// Where the database file lives inside a group container.
+    public static func databaseURL(inGroupContainer container: URL) -> URL {
+        container.appending(path: "Database", directoryHint: .isDirectory)
+            .appending(path: "willtotrack.sqlite")
+    }
+
+    /// `observesSuspension` is false only in tests: suspension notifications are process-wide,
+    /// so a parallel test that suspends would otherwise interrupt this one.
+    static func open(inGroupContainer container: URL, observesSuspension: Bool = true) throws -> AppDatabase {
+        let url = databaseURL(inGroupContainer: container)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         var config = Configuration()
         // The file lives in a shared container: iOS kills a suspended app that still holds a
         // SQLite lock there (0xdead10cc). The app posts suspend()/resume() on scene changes.
-        config.observesSuspensionNotifications = true
-        let pool = try DatabasePool(
-            path: folder.appending(path: "willtotrack.sqlite").path(percentEncoded: false),
-            configuration: config)
-        return try AppDatabase(pool)
+        config.observesSuspensionNotifications = observesSuspension
+        // GRDB enables `PRAGMA foreign_keys` by default; stated here because the schema relies on it.
+        config.foreignKeysEnabled = true
+        return try AppDatabase(DatabasePool(path: url.path(percentEncoded: false), configuration: config))
     }
 
     /// A throwaway database for tests and SwiftUI previews.
@@ -90,6 +106,122 @@ public struct AppDatabase: Sendable {
                 t.add(column: "aliases", .jsonText).notNull().defaults(to: "[]")
             }
         }
+        // Phase 2 ran before Phase 1B: the remaining docs/DATA_MODEL.md tables, added in one
+        // additive migration. Ids are UUID strings (rows may be created on the Watch); dates are
+        // UTC (GRDB "YYYY-MM-DD HH:MM:SS.SSS") with the local time zone stored alongside.
+        migrator.registerMigration("v3_phase1b_tables") { db in
+            try db.create(table: "routine") { t in
+                t.primaryKey("id", .text)
+                t.column("name", .text).notNull()
+                t.column("notes", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+            try db.create(table: "routine_item") { t in
+                t.primaryKey("id", .text)
+                t.column("routine_id", .text).notNull()
+                    .references("routine", onDelete: .cascade)
+                t.column("exercise_id", .text).notNull().indexed()
+                    .references("exercise", onDelete: .restrict)
+                t.column("position", .integer).notNull()
+                t.column("target_sets", .integer).check { $0 > 0 }
+                t.column("rep_min", .integer).check { $0 > 0 }
+                t.column("rep_max", .integer).check { $0 > 0 }
+                t.column("notes", .text)
+                t.check(sql: "rep_min IS NULL OR rep_max IS NULL OR rep_min <= rep_max")
+            }
+            try db.create(index: "routine_item_on_routine_position", on: "routine_item",
+                          columns: ["routine_id", "position"])
+
+            try db.create(table: "workout_session") { t in
+                t.primaryKey("id", .text)
+                t.column("started_at", .datetime).notNull().indexed()
+                t.column("ended_at", .datetime)
+                t.column("time_zone", .text).notNull()
+                t.column("routine_id", .text).indexed()
+                    .references("routine", onDelete: .setNull)
+                t.column("session_rpe", .double).check { $0 >= 0 && $0 <= 10 }  // CR-10
+                t.column("hk_workout_uuid", .text)
+                t.column("notes", .text)
+            }
+            try db.create(table: "set_log") { t in
+                t.primaryKey("id", .text)
+                t.column("session_id", .text).notNull()
+                    .references("workout_session", onDelete: .cascade)
+                t.column("exercise_id", .text).notNull()
+                    .references("exercise", onDelete: .restrict)
+                t.column("position", .integer).notNull()
+                t.column("set_type", .text).notNull()
+                    .check(sql: "set_type IN ('warmup', 'working', 'drop', 'failure')")
+                t.column("reps", .integer).check { $0 >= 0 }
+                t.column("weight_kg", .double)
+                t.column("rpe", .double).check { $0 >= 6 && $0 <= 10 }
+                t.column("rir", .integer).check { $0 >= 0 }
+                t.column("started_at", .datetime)   // null when only "Done" was tapped
+                t.column("ended_at", .datetime)
+                t.column("notes", .text)
+            }
+            try db.create(index: "set_log_on_session_position", on: "set_log",
+                          columns: ["session_id", "position"])
+            try db.create(index: "set_log_on_exercise_ended_at", on: "set_log",
+                          columns: ["exercise_id", "ended_at"])
+            try db.create(index: "set_log_on_ended_at", on: "set_log", columns: ["ended_at"])
+
+            try db.create(table: "set_metrics") { t in
+                t.primaryKey("set_id", .text)
+                    .references("set_log", onDelete: .cascade)
+                t.column("hr_rise", .double)
+                t.column("hr_cost", .double)
+                t.column("hrr60", .double)
+                t.column("drift", .double)
+                t.column("computed_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+            try db.create(table: "cardio_template") { t in
+                t.primaryKey("id", .text)
+                t.column("name", .text).notNull()
+                t.column("structure", .jsonText).notNull()
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+            try db.create(table: "daily_metrics") { t in
+                t.primaryKey("date", .text)         // local calendar date "YYYY-MM-DD"
+                t.column("rhr", .double)
+                t.column("rhr_baseline", .double)
+                t.column("hrv_ln", .double)
+                t.column("hrv_baseline", .double)
+                t.column("hrv_baseline_sd", .double)
+                t.column("strain", .double)
+                t.column("srpe_load", .double)
+                t.column("fitness", .double)
+                t.column("fatigue", .double)
+                t.column("form", .double)
+                t.column("recovery", .double)
+                t.column("recovery_components", .jsonText)
+                t.column("sleep_minutes", .double)
+                t.column("computed_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+            try db.create(table: "journal_item") { t in
+                t.primaryKey("id", .text)
+                t.column("name", .text).notNull()
+                t.column("kind", .text).notNull()
+                    .check(sql: "kind IN ('bool', 'time', 'amount', 'rating', 'note')")
+                t.column("unit", .text)
+                t.column("active", .boolean).notNull().defaults(to: true)
+                t.column("position", .integer).notNull()
+            }
+            try db.create(table: "journal_entry") { t in
+                t.column("date", .text).notNull()   // local calendar date "YYYY-MM-DD"
+                t.column("item_id", .text).notNull().indexed()
+                    .references("journal_item", onDelete: .restrict)
+                t.column("value_bool", .boolean)
+                t.column("value_time", .text)
+                t.column("value_num", .double)
+                t.column("value_text", .text)
+                t.primaryKey(["date", "item_id"])   // also the index on date
+            }
+        }
         return migrator
     }
 }
@@ -101,6 +233,40 @@ public enum AppDatabaseError: Error, CustomStringConvertible {
         switch self {
         case .appGroupUnavailable(let id):
             "App Group \(id) is unavailable — check the target's App Groups capability."
+        }
+    }
+}
+
+// MARK: - Debug info (Today ▸ long-press the title)
+
+public struct DatabaseDebugInfo: Sendable {
+    public struct TableCount: Sendable, Hashable {
+        public var table: String
+        public var rows: Int
+    }
+
+    public var path: String
+    /// Applied migrations in order; the last one is the schema version.
+    public var appliedMigrations: [String]
+    public var tables: [TableCount]
+}
+
+extension AppDatabase {
+    public func debugInfo() async throws -> DatabaseDebugInfo {
+        let path = writer.path
+        return try await writer.read { db in
+            let names = try String.fetchAll(db, sql: """
+                SELECT name FROM sqlite_master
+                WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'grdb_migrations'
+                ORDER BY name
+                """)
+            let tables = try names.map { name in
+                DatabaseDebugInfo.TableCount(
+                    table: name,
+                    rows: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(name.quotedDatabaseIdentifier)") ?? 0)
+            }
+            return DatabaseDebugInfo(
+                path: path, appliedMigrations: try Self.migrator.appliedMigrations(db), tables: tables)
         }
     }
 }

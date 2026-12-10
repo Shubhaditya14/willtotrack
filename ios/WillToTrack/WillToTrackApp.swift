@@ -14,7 +14,9 @@ struct WillToTrackApp: App {
     private let startup: Result<AppModel, any Error>
 
     init() {
-        startup = Result { AppModel(database: try AppDatabase.openShared()) }
+        startup = Result {
+            AppModel(database: try AppDatabase.openShared(), health: HealthKitDataSource())
+        }
     }
 
     var body: some Scene {

@@ -112,6 +112,8 @@ public struct SeedResult: Equatable, Sendable {
     public var updated = 0
     /// Dataset rows no longer in the library (e.g. merged as duplicates) that were deleted.
     public var removed = 0
+    /// Rows no longer in the library but used by a workout or routine: archived, not deleted.
+    public var archivedStale = 0
     /// Dataset rows left alone because I edited them.
     public var keptUserEdits = 0
     /// True when the stored dataset_version already matched: nothing was read or written.
@@ -135,8 +137,8 @@ extension AppDatabase {
     /// - new dataset exercises are inserted;
     /// - unchanged rows are not written; changed rows are updated, keeping my `archived` choice;
     /// - custom rows (`is_custom`) and dataset rows I edited (`user_edited`) are never touched;
-    /// - other rows that disappeared from the library are deleted. Nothing references exercises
-    ///   yet; once workouts do (Phase 2.4), referenced rows must be archived instead.
+    /// - other rows that disappeared from the library are deleted, or archived when a set or
+    ///   routine references them (history must keep working).
     func seedExercises(_ library: ExerciseLibraryFile, _ db: Database) throws -> SeedResult {
         var result = SeedResult()
         guard try meta(ExerciseSeeding.versionKey, db) != library.datasetVersion else {
@@ -164,7 +166,19 @@ extension AppDatabase {
         let stale = try String.fetchAll(
             db, sql: "SELECT id FROM exercise WHERE is_custom = 0 AND user_edited = 0"
         ).filter { !bundled.contains($0) }
-        result.removed = try Exercise.deleteAll(db, keys: stale)
+        for id in stale {
+            let referenced = try Bool.fetchOne(db, sql: """
+                SELECT EXISTS (SELECT 1 FROM set_log WHERE exercise_id = ?)
+                    OR EXISTS (SELECT 1 FROM routine_item WHERE exercise_id = ?)
+                """, arguments: [id, id]) ?? false
+            if referenced {
+                try db.execute(sql: "UPDATE exercise SET archived = 1 WHERE id = ?", arguments: [id])
+                result.archivedStale += 1
+            } else {
+                try Exercise.deleteOne(db, key: id)
+                result.removed += 1
+            }
+        }
         try setMeta(ExerciseSeeding.versionKey, library.datasetVersion, db)
         return result
     }
