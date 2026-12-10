@@ -135,6 +135,51 @@ public struct DailyOutcome: Equatable, Sendable {
     }
 }
 
+/// An Apple Health workout (e.g. Traditional Strength Training recorded by the Watch).
+public struct HealthWorkoutSummary: Equatable, Sendable {
+    public var uuid: String
+    public var start: Date
+    public var end: Date
+    public var activity: String
+    public var isStrength: Bool
+    public var source: String
+
+    public init(uuid: String, start: Date, end: Date, activity: String, isStrength: Bool, source: String) {
+        self.uuid = uuid
+        self.start = start
+        self.end = end
+        self.activity = activity
+        self.isStrength = isStrength
+        self.source = source
+    }
+
+    /// Seconds this workout overlaps an interval.
+    public func overlap(with interval: DateInterval) -> TimeInterval {
+        max(0, min(end, interval.end).timeIntervalSince(max(start, interval.start)))
+    }
+}
+
+public struct HeartRatePoint: Equatable, Sendable {
+    public var date: Date
+    public var bpm: Double
+
+    public init(date: Date, bpm: Double) {
+        self.date = date
+        self.bpm = bpm
+    }
+}
+
+/// Characteristics from Apple Health (nil when not set or not shared).
+public struct HealthProfile: Equatable, Sendable {
+    public var sex: String?
+    public var dateOfBirth: DateComponents?
+
+    public init(sex: String? = nil, dateOfBirth: DateComponents? = nil) {
+        self.sex = sex
+        self.dateOfBirth = dateOfBirth
+    }
+}
+
 /// Whether the HealthKit permission sheet still needs to be shown.
 public enum HealthAuthorizationRequest: Sendable {
     /// Never asked (or new types were added): show the sheet.
@@ -159,6 +204,15 @@ public protocol HealthDataSource: Sendable {
     func dayTotals(day: String) async throws -> HealthDayTotals
     /// Morning outcomes for every day in [start, end] (journal insights).
     func dailyOutcomes(from start: Date, to end: Date) async throws -> [DailyOutcome]
+    /// Apple Health workouts overlapping an interval (set cost: match my session).
+    func workouts(overlapping interval: DateInterval) async throws -> [HealthWorkoutSummary]
+    /// Heart-rate samples in [start, end], oldest first.
+    func heartRate(from start: Date, to end: Date) async throws -> [HeartRatePoint]
+    /// Median of Apple's daily resting HR over the `days` before `date` (HRrest, shared inputs).
+    func restingHeartRateMedian(days: Int, endingAt date: Date) async throws -> Double?
+    /// Spike-filtered highest HR across workouts in the `days` before `date` (shared inputs).
+    func observedHRMax(days: Int, endingAt date: Date) async throws -> Double?
+    func profile() async -> HealthProfile
 }
 
 /// Realistic sample values for SwiftUI previews and tests.
@@ -215,6 +269,35 @@ public struct FakeHealthDataSource: HealthDataSource {
                                 rhrBpm: rough ? 56 : 51, sleepMinutes: rough ? 380 : 450,
                                 deepSleepMinutes: rough ? 50 : 70)
         }
+    }
+
+    public func workouts(overlapping interval: DateInterval) async throws -> [HealthWorkoutSummary] {
+        guard hasData else { return [] }
+        return [HealthWorkoutSummary(uuid: "FAKE-WORKOUT", start: interval.start.addingTimeInterval(120),
+                                     end: interval.end.addingTimeInterval(-120), activity: "traditional_strength_training",
+                                     isStrength: true, source: "Apple Watch")]
+    }
+
+    /// 5 s samples: ~95 bpm resting, a 40 s effort every 3 minutes.
+    public func heartRate(from start: Date, to end: Date) async throws -> [HeartRatePoint] {
+        guard hasData else { return [] }
+        return stride(from: 0.0, through: end.timeIntervalSince(start), by: 5).map { t in
+            let phase = t.truncatingRemainder(dividingBy: 180)
+            let effort = phase < 40 ? 40 * phase / 40 : 40 * exp(-(phase - 40) / 40)
+            return HeartRatePoint(date: start.addingTimeInterval(t), bpm: 95 + effort)
+        }
+    }
+
+    public func restingHeartRateMedian(days: Int, endingAt date: Date) async throws -> Double? {
+        hasData ? 52 : nil
+    }
+
+    public func observedHRMax(days: Int, endingAt date: Date) async throws -> Double? {
+        hasData ? 191 : nil
+    }
+
+    public func profile() async -> HealthProfile {
+        HealthProfile(sex: "male", dateOfBirth: DateComponents(year: 1990, month: 6, day: 15))
     }
 
     private func sample(_ value: Double, _ unit: String, hoursAgo: Double) -> HealthSample? {

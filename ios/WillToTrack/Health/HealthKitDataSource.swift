@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import WillToTrackAlgorithms
 import WillToTrackModels
 
 /// HealthKit-backed `HealthDataSource`. The only file in the project that imports HealthKit;
@@ -124,6 +125,55 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
                 sleepMinutes: night.map { $0.asleep / 60 },
                 deepSleepMinutes: night.map { ($0.stages[.deep] ?? 0) / 60 })
         }
+    }
+
+    // MARK: Set cost (Phase 6)
+
+    func workouts(overlapping interval: DateInterval) async throws -> [HealthWorkoutSummary] {
+        let window = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end, options: [])
+        let strength: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining]
+        return try await HKSampleQueryDescriptor(predicates: [.workout(window)], sortDescriptors: [SortDescriptor(\.startDate)])
+            .result(for: store).map { workout in
+                HealthWorkoutSummary(uuid: workout.uuid.uuidString, start: workout.startDate, end: workout.endDate,
+                                     activity: HealthKitExporter.activityName(workout.workoutActivityType),
+                                     isStrength: strength.contains(workout.workoutActivityType),
+                                     source: workout.sourceRevision.source.name)
+            }
+    }
+
+    func heartRate(from start: Date, to end: Date) async throws -> [HeartRatePoint] {
+        try await quantities(.heartRate, .count().unitDivided(by: .minute()),
+                             HKQuery.predicateForSamples(withStart: start, end: end, options: []))
+            .map { HeartRatePoint(date: $0.0, bpm: $0.1) }
+    }
+
+    func restingHeartRateMedian(days: Int, endingAt date: Date) async throws -> Double? {
+        let values = try await quantities(.restingHeartRate, .count().unitDivided(by: .minute()),
+                                          HKQuery.predicateForSamples(withStart: date.addingTimeInterval(-Double(days) * 86_400),
+                                                                      end: date, options: []))
+            .map(\.1).sorted()
+        guard !values.isEmpty else { return nil }
+        let mid = values.count / 2
+        return values.count % 2 == 1 ? values[mid] : (values[mid - 1] + values[mid]) / 2
+    }
+
+    func observedHRMax(days: Int, endingAt date: Date) async throws -> Double? {
+        let all = try await workouts(overlapping: DateInterval(start: date.addingTimeInterval(-Double(days) * 86_400), end: date))
+        var best: Double?
+        for workout in all {
+            let hr = try await heartRate(from: workout.start, to: workout.end).map(\.bpm)
+            if let value = HeartRateMetrics.observedHRMax(hr) { best = max(best ?? value, value) }
+        }
+        return best
+    }
+
+    func profile() async -> HealthProfile {
+        let sex: String? = switch (try? store.biologicalSex())?.biologicalSex {
+        case .male: "male"
+        case .female: "female"
+        default: nil
+        }
+        return HealthProfile(sex: sex, dateOfBirth: try? store.dateOfBirthComponents())
     }
 
     private func sum(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ window: NSPredicate) async throws -> Double? {

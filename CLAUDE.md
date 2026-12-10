@@ -103,8 +103,9 @@ ios/
 ## Current phase
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
-**Phase 4 journal built (2026-12-10, awaiting a device test). Phase 3 export built. Phase 2
-strength still open: PRs + trophies (step E) and history editing + exercise charts (step F).**
+**Phase 6 per-set cardio cost built (2026-12-10, needs a real app workout + Watch strength workout
+to validate). Phases 3–4 built. Still open: Phase 2 steps E (PRs, trophies) and F (history editing,
+exercise charts); Phase 5 (daily strain/fitness/recovery in Swift — HR inputs + TRIMP now ported).**
 Phase 0 done 2026-12-10. Phase 2 before 1B, reconciled with additive migrations (v3+). Strength
 done: library + aliases/extras, custom exercises (name based on another), workout logger with rest
 timer, routines, muscle map. Export: Settings ▸ Export data (registry in

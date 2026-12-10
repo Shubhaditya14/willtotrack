@@ -312,6 +312,29 @@ public struct AppDatabase: Sendable {
                 t.add(column: "updated_at", .datetime)
             }
         }
+        // Per-set cardio cost (Phase 6): quality reasons on set_metrics, session-level loads.
+        migrator.registerMigration("v7_set_cost") { db in
+            try db.alter(table: "set_metrics") { t in
+                t.add(column: "baseline_bpm", .double)
+                t.add(column: "peak_bpm", .double)
+                t.add(column: "samples", .integer)
+                t.add(column: "quality", .text)          // null = ok; else a SetCost.Quality reason
+            }
+            try db.create(table: "session_metrics") { t in
+                t.primaryKey("session_id", .text).references("workout_session", onDelete: .cascade)
+                t.column("hk_workout_uuid", .text)
+                t.column("hr_trimp", .double)
+                t.column("hr_minutes", .double)
+                t.column("hr_coverage", .double)
+                t.column("srpe_load", .double)
+                t.column("hr_rest_bpm", .double)
+                t.column("hr_max_bpm", .double)
+                t.column("hr_max_source", .text)          // observed | tanaka
+                t.column("sex", .text)
+                t.column("computed_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+        }
         return migrator
     }
 }

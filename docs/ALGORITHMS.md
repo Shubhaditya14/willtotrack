@@ -11,7 +11,7 @@ Items marked **OPEN** must be decided (and recorded in DECISIONS.md) before that
 
 ---
 
-## Shared inputs  `[PYTHON DONE]` (`metrics/heart_rate.py`, fixtures `heart_rate.json`)
+## Shared inputs  `[PYTHON DONE]` (`metrics/heart_rate.py`, fixtures `heart_rate.json`) `[SWIFT DONE]` (`HeartRateMetrics`, fixtures pass)
 
 - **HRmax:** highest observed HR, spike-filtered `[OUR DESIGN]`: over every run of 2 consecutive
   workout samples whose spread is ≤ 3 bpm, take the run's minimum; HRmax = the largest such value.
@@ -47,7 +47,7 @@ Sampling behaviour only — no health values are recorded here. Source: `researc
   statistics queries, which dedupe).
 - **Biological sex is "not set"** in Health → Banister TRIMP needs it as an explicit app setting.
 
-## 1. Training load — TRIMP  `[PYTHON DONE]` (`metrics/trimp.py`, fixtures `trimp.json`)
+## 1. Training load — TRIMP  `[PYTHON DONE]` (`metrics/trimp.py`, fixtures `trimp.json`) — Banister `[SWIFT DONE]` (`HeartRateMetrics.banisterTrimp`)
 
 **Sources:** Banister EW 1991, "Modeling elite athletic performance", in *Physiological Testing of
 Elite Athletes* (Human Kinetics), 403–424. Edwards S 1993, *The Heart Rate Monitor Book* (a book).
@@ -134,7 +134,7 @@ the session ends, with an in-app fallback if missed. Inputs validated: RPE 0–1
 **Note:** session RPE uses the CR-10 scale; per-set RPE in the strength logger is the RIR-based RPE
 scale (Zourdos et al. 2016). They are different scales — label them distinctly in the UI.
 
-## 6. Per-set physiological cost  `[OUR DESIGN]` (HRR60 `[PYTHON DONE]` in `metrics/recovery.py`; rest Phase 6)
+## 6. Per-set physiological cost  `[OUR DESIGN]` `[PYTHON DONE]` (`metrics/set_cost.py`, fixtures `set_cost.json`) `[SWIFT DONE]` (`SetCost`, `HeartRateMetrics.hrr60`)
 
 Built from: %HRR (Karvonen), TRIMP-style integration (§1), and heart rate recovery
 (Cole CR et al. 1999, N Engl J Med 341(18):1351–1357: drop from peak-exercise HR to 1 min after
@@ -146,9 +146,29 @@ Per set window = set start → min(next set start, set end + 120 s):
   bracketing samples (must be ≤ 15 s apart and inside the window); null otherwise.
 - Fatigue drift: cost of set n / cost of set 1 for identical load×reps; null if set-1 cost is below a floor.
 **Requires** an Apple Workout (or our Watch app) running during lifting — that's when HR is sampled
-~every 5 s. **OPEN:** baseline window length (10 s = only 1–2 samples; likely 20–30 s); drift floor.
+~every 5 s. **Resolved 2026-12-10 `[OUR DESIGN]`:** baseline = mean HR in the 30 s before the set
+(≥ 2 samples); drift floor = 0.05 HRR·min (no drift if set 1's cost is smaller). Cost unit = HRR·min
+(fraction of HR reserve × minutes); interval %HRR = mean of its two endpoints, like §1. The window
+ends at the next set's start, or its end if it has no start.
+**Data quality** (a set gets "—" and a reason, never a number): no start time (only "Start set"
+records one — never guessed); sparse HR (< 3 samples in the window, none during the set, or a gap
+> 30 s); no baseline (< 2 samples in the 30 s before); implausible jump (≥ 25 bpm between samples
+≤ 10 s apart, optical artefact).
+**Session matching:** the Apple Health strength workout (traditional/functional strength or core)
+overlapping the session most, if it covers ≥ 30% of the shorter of the two; its UUID is stored.
+HRrest = 7-day median of Apple resting HR before the session; HRmax = observed (spike-filtered,
+last 365 days, cached a week), else Tanaka from my date of birth.
+**Validation on my export (2026-12-10, sampling only):** strength-workout HR from my Watch is
+sampled every 5 s (median; 95th percentile 9 s; gaps > 30 s almost never), so the 30 s / 3-sample
+thresholds fit. Synthetic 45 s set windows over 36 real workouts: 77% usable, 14% sparse (around
+pauses), 7% flagged as spikes, 1% without baseline. Real set timestamps (app + Watch workout) are
+still needed to validate the values themselves.
 **Known limits:** HR lags effort; heavy low-rep sets barely raise HR; wrist optical HR is noisy
-during gripping. Label as "cardio cost", keep RPE alongside.
+during gripping. A short rest leaves HR elevated, which raises the baseline and lowers rise and
+cost — compare drift only between sets with similar rest. Label as "cardio cost", keep RPE
+alongside.
+**Session load:** HR-TRIMP (§1, Banister over the matched Apple workout) and sRPE (§5) are shown
+side by side; sRPE is never added to strain (§1).
 
 ## 7. Velocity-based training  `[DRAFT, PHASE 10]`
 

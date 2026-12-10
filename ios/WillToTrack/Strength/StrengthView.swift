@@ -191,6 +191,7 @@ struct SessionDetailView: View {
     let sessionID: String
     @Environment(AppModel.self) private var app
     @State private var workout: ActiveWorkout?
+    @State private var cardio = CardioCostModel()
 
     var body: some View {
         List {
@@ -211,23 +212,25 @@ struct SessionDetailView: View {
                         }
                     }
                 }
+                CardioCostSection(workout: workout, model: cardio) {
+                    Task { await cardio.load(app: app, workout: workout, recompute: true) }
+                }
                 WorkoutMuscleSection(workout: workout)
                 ForEach(workout.entries) { entry in
                     Section(entry.exercise.name) {
                         let numbers = WorkoutFormat.setNumbers(entry.sets)
                         ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, set in
-                            HStack {
+                            HStack(alignment: .firstTextBaseline) {
                                 Text(numbers[index])
                                     .font(.subheadline.weight(.semibold))
                                     .frame(width: 28)
-                                Text(WorkoutFormat.set(weightKg: set.weightKg, reps: set.reps,
-                                                       durationSeconds: set.durationSeconds,
-                                                       tracking: entry.item.tracking))
-                                Spacer()
-                                if let rpe = set.rpe {
-                                    Text("RPE \(WorkoutFormat.rpe(rpe))")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(WorkoutFormat.set(weightKg: set.weightKg, reps: set.reps,
+                                                           durationSeconds: set.durationSeconds,
+                                                           tracking: entry.item.tracking))
+                                    if let line = cardio.line(for: set) {
+                                        Text(line).font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
@@ -244,6 +247,7 @@ struct SessionDetailView: View {
 
     private func load() async {
         workout = try? await app.database.workout(sessionID: sessionID)
+        if let workout { await cardio.load(app: app, workout: workout) }
     }
 
     private func rpeBinding(_ session: WorkoutSession) -> Binding<Int?> {

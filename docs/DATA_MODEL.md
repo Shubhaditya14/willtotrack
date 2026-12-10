@@ -180,6 +180,14 @@ Mapping rules (judgment calls are printed by the script for review):
 entry. "Same as yesterday" copies the previous day's answers into empty active items only.
 `app_meta` key `journal_reminder_time` ("HH:MM"). Check-in date defaults to yesterday before 14:00.
 
+`v7_set_cost` (Phase 6): `set_metrics` + `baseline_bpm`, `peak_bpm`, `samples`, `quality` (null =
+ok; no_start | sparse_hr | no_baseline | hr_spike); `hr_cost` is in HRR·min and `drift` is a ratio
+(cost ÷ first identical set). New `session_metrics` (session_id PK → workout_session CASCADE,
+hk_workout_uuid, hr_trimp, hr_minutes, hr_coverage, srpe_load, hr_rest_bpm, hr_max_bpm,
+hr_max_source [observed|tanaka], sex, computed_at, algo_version). Computed when a finished workout
+is opened (or Recompute); `workout_session.hk_workout_uuid` is set to the matched Apple workout.
+`app_meta` keys `profile_sex`, `profile_birth_date`, `profile_hr_max_observed`, `profile_hr_max_checked`.
+
 ## Export (Phase 3)
 
 `WillToTrackStorage/Export/ExportRegistry.swift` is the column registry: every dataset, column,

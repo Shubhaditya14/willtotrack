@@ -38,6 +38,10 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Session RPE (CR-10) prompt ~30 min after each workout (notification), in-app fallback if missed.
 
 ### 3. Per-set physiological cost
+- **Built 2026-12-10:** a finished workout's page shows "Cardio cost": HR curve with set windows
+  shaded, per set "felt RPE 8 · cardio cost: high (82nd percentile for this exercise)" or "—" with
+  the reason, and sRPE load next to HR-TRIMP. No Watch workout → "Start a strength workout on your
+  Watch next time to get set HR data". Settings ▸ Profile holds sex and date of birth.
 - For each set: HR rise, HR cost above pre-set baseline (%HRR·time), 60 s HR recovery,
   fatigue drift across identical sets. Shown next to my RPE ("felt 7, body says 9").
 - Phase later: bar/rep velocity from Watch motion sensors (VBT).

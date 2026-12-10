@@ -269,3 +269,28 @@ private func recentID(_ db: AppDatabase) async throws -> String {
     #expect(MuscleGroup.of(.lats) == .back && MuscleGroup.of(.adductors) == .quads)
     #expect(Set(MuscleGroup.allCases.flatMap(\.muscles)) == Set(Muscle.allCases))
 }
+
+@Test func workoutMetricsAreReplacedNotDuplicatedAndFeedTheExerciseHistory() async throws {
+    let db = try await database()
+    try await logPastSquats(db)
+    let sessionID = try await recentID(db)
+    let sets = try #require(try await db.workout(sessionID: sessionID)).entries[0].sets
+    func save(cost: Double) async throws {
+        try await db.saveWorkoutMetrics(
+            SessionMetricsRow(sessionID: sessionID, hkWorkoutUUID: "HK-1", hrTrimp: 40, hrMinutes: 50,
+                              hrCoverage: 0.9, srpeLoad: nil, hrRestBPM: 55, hrMaxBPM: 190,
+                              hrMaxSource: "observed", sex: "male", computedAt: t0, algoVersion: 1),
+            sets: sets.enumerated().map { index, set in
+                SetMetricsRow(setID: set.id, hrRise: index == 0 ? nil : 30, hrCost: index == 0 ? nil : cost,
+                              hrr60: nil, drift: nil, baselineBPM: nil, peakBPM: nil, samples: 10,
+                              quality: index == 0 ? "no_start" : nil, computedAt: t0, algoVersion: 1)
+            })
+    }
+    try await save(cost: 0.2)
+    try await save(cost: 0.3)
+    let (session, perSet) = try await db.workoutMetrics(sessionID: sessionID)
+    #expect(session?.hrTrimp == 40 && perSet.count == sets.count)
+    #expect(perSet[sets[0].id]?.quality == "no_start" && perSet[sets[1].id]?.hrCost == 0.3)
+    #expect(try await db.setCostHistory(exerciseID: squat.id) == [0.3, 0.3, 0.3])   // low-quality excluded
+    #expect(try await db.workout(sessionID: sessionID)?.session.hkWorkoutUUID == "HK-1")
+}

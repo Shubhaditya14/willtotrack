@@ -6,6 +6,8 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var exerciseCount: Int?
     @State private var datasetVersion: String?
+    @State private var sex: String?
+    @State private var birthDay: String?
 
     var body: some View {
         NavigationStack {
@@ -21,6 +23,42 @@ struct SettingsView: View {
                 } footer: {
                     Text("Starts automatically when you tick a set. Each exercise can override it "
                          + "from its ⋯ menu during a workout.")
+                }
+                Section {
+                    Picker("Biological sex", selection: Binding(
+                        get: { sex },
+                        set: { value in
+                            sex = value
+                            Task { try? await app.database.setProfileValue("sex", value) }
+                        })) {
+                        Text("Not set").tag(String?.none)
+                        Text("Male").tag(Optional("male"))
+                        Text("Female").tag(Optional("female"))
+                    }
+                    if let birthDay, let date = JournalDay.interval(birthDay)?.start {
+                        DatePicker("Date of birth", selection: Binding(
+                            get: { date },
+                            set: { setBirthDay(JournalDay.string($0)) }), in: ...Date(), displayedComponents: .date)
+                    } else {
+                        Button("Add date of birth") { setBirthDay("2000-01-01") }
+                    }
+                    Button("Fill from Apple Health") {
+                        Task {
+                            let profile = await app.health.profile()
+                            if let value = profile.sex {
+                                sex = value
+                                try? await app.database.setProfileValue("sex", value)
+                            }
+                            if let birth = profile.dateOfBirth, let y = birth.year, let m = birth.month, let d = birth.day {
+                                setBirthDay(String(format: "%04d-%02d-%02d", y, m, d))
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Profile")
+                } footer: {
+                    Text("Stays on this iPhone. Sex selects the Banister TRIMP constants; age gives the "
+                         + "Tanaka HRmax fallback until your Watch has recorded a hard effort.")
                 }
                 Section("Exercise library") {
                     LabeledContent("Exercises", value: exerciseCount.map(String.init) ?? "—")
@@ -41,11 +79,22 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .task {
+                sex = try? await app.database.profileValue("sex")
+                birthDay = try? await app.database.profileValue("birth_date")
+            }
             .task(id: app.seedStatus) {
                 exerciseCount = try? await app.database.exerciseCount()
                 datasetVersion = try? await app.database.seededDatasetVersion()
             }
         }
+    }
+}
+
+extension SettingsView {
+    private func setBirthDay(_ day: String) {
+        birthDay = day
+        Task { try? await app.database.setProfileValue("birth_date", day) }
     }
 }
 

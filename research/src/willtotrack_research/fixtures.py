@@ -21,6 +21,7 @@ from willtotrack_research.metrics import ALGO_VERSION
 from willtotrack_research.metrics.heart_rate import hr_max_tanaka, observed_hr_max, percent_hrr
 from willtotrack_research.metrics.hrv import hrv_baseline
 from willtotrack_research.metrics.journal import consistency, current_streak, group_difference
+from willtotrack_research.metrics.set_cost import set_costs
 from willtotrack_research.metrics.load import fitness_fatigue, session_rpe_load
 from willtotrack_research.metrics.recovery import hrr60, recovery_score, z_score
 from willtotrack_research.metrics.strength import e1rm_brzycki, e1rm_epley
@@ -249,6 +250,43 @@ def journal_fixture() -> dict:
     return cases
 
 
+def synthetic_set_session() -> tuple[list[dict], list[float], list[float]]:
+    """5 s HR samples over 15 min: baseline ~95 bpm, sets push HR up, then exponential recovery.
+
+    Sets (start, end, key, peak rise): three identical squat sets (the third harder → drift),
+    a set without a start time, a set during a sensor dropout, a set with an optical spike,
+    and a set starting at t=5 s (no baseline yet).
+    """
+    sets = [(5, 35, "row|60|10", 30), (150, 190, "squat|100|5", 40), (330, 370, "squat|100|5", 42),
+            (480, 520, "squat|100|5", 52), (None, 560, "curl|15|12", 20), (620, 660, "press|50|8", 35),
+            (760, 800, "lunge|40|10", 38)]
+    times = np.arange(0.0, 905.0, 5.0)
+    hr = []
+    for t in times:
+        value = 95.0 + 1.5 * math.sin(t / 37.0)
+        for start, end, _, rise in sets:
+            begin = start if start is not None else end - 40
+            if begin <= t <= end:
+                value += rise * (t - begin) / (end - begin)
+            elif t > end:
+                value += rise * math.exp(-(t - end) / 40.0)
+        hr.append(round(value, 2))
+    keep = [not (630 <= t <= 655) for t in times]                 # dropout inside the press set
+    times = [float(t) for t, k in zip(times, keep) if k]
+    hr = [h for h, k in zip(hr, keep) if k]
+    spike = times.index(775.0)
+    hr[spike] += 40.0                                             # optical spike in the lunge set
+    return [{"start_s": a, "end_s": float(b), "key": k} for a, b, k, _ in sets], times, hr
+
+
+def set_cost_fixture() -> dict:
+    sets, times, hr = synthetic_set_session()
+    return {"set_costs": [
+        _case("session_with_quality_cases", set_costs, sets=sets, times_s=times, hr=hr, hr_rest=55.0, hr_max=190.0),
+        _case("empty_session", set_costs, sets=[], times_s=times[:3], hr=hr[:3], hr_rest=55.0, hr_max=190.0),
+    ]}
+
+
 BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "heart_rate": (heart_rate_fixture, "Shared inputs (Tanaka 2001, Karvonen 1957, observed HRmax [OUR DESIGN])"),
     "trimp": (trimp_fixture, "§1 Banister 1991 / Edwards 1993 TRIMP"),
@@ -257,6 +295,7 @@ BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "recovery": (recovery_fixture, "§4 draft recovery [OUR DESIGN], §6 HRR60 (Cole 1999)"),
     "strength": (strength_fixture, "§9 e1RM (Epley 1985, Brzycki 1993)"),
     "journal": (journal_fixture, "§10 journal insights: moving block bootstrap (Künsch 1989), streaks"),
+    "set_cost": (set_cost_fixture, "§6 per-set cost [OUR DESIGN]: %HRR (Karvonen 1957), HRR60 (Cole 1999)"),
 }
 
 

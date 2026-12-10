@@ -113,3 +113,10 @@ Format: date — decision — why. Append, don't rewrite.
   per item (I choose; defaults 22:00 meal, 14:00 caffeine).
 - 2026-12-10 — Journal is a 4th tab (Today · Strength · Journal · Settings). Health pre-fill never
   overwrites my entry; "Log creatine ✓" is a background notification action.
+- 2026-12-10 — Phase 6 prompt asked to "feed sRPE into daily strain per ALGORITHMS.md"; ALGORITHMS
+  §1 (decision 2026-12-07) says the opposite, so sRPE stays separate and is shown next to HR-TRIMP.
+  Change only with a new decision entry.
+- 2026-12-10 — Per-set cost needs a real set start (the "Start set" tap); sets without one show
+  "—" rather than an estimated window. §6 OPEN params set: 30 s baseline, 0.05 HRR·min drift floor.
+- 2026-12-10 — Shared HR inputs, Banister TRIMP and HRR60 ported to Swift (WillToTrackAlgorithms)
+  ahead of Phase 5 because §6 needs them; all match the Python fixtures.

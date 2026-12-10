@@ -189,3 +189,51 @@ def test_streak_and_consistency():
     assert current_streak([10], today=12) == 0
     assert consistency([0, 2, 4, 6], first_day=0, today=7) == 0.5
     assert consistency([], first_day=10, today=9) == 0.0
+
+
+# --- §6 per-set cost ---------------------------------------------------------------------------
+
+from willtotrack_research.fixtures import synthetic_set_session  # noqa: E402
+from willtotrack_research.metrics.set_cost import DRIFT_FLOOR, set_costs  # noqa: E402
+
+
+def _session():
+    sets, times, hr = synthetic_set_session()
+    return sets, set_costs(sets, times, hr, hr_rest=55.0, hr_max=190.0)
+
+
+def test_each_quality_problem_gives_a_reason_not_a_number():
+    _, out = _session()
+    assert [r["quality"] for r in out] == ["no_baseline", None, None, None, "no_start", "sparse_hr", "hr_spike"]
+    for r in out:
+        if r["quality"] is not None:
+            assert r["rise_bpm"] is None and r["cost_hrr_min"] is None and r["hrr60_bpm"] is None
+
+
+def test_good_sets_have_plausible_rise_cost_and_recovery():
+    _, out = _session()
+    for r in out[1:4]:
+        assert 30 < r["rise_bpm"] < 60 and r["cost_hrr_min"] > DRIFT_FLOOR
+        assert r["peak_bpm"] > r["baseline_bpm"] and r["samples"] >= 3
+    assert all(r["hrr60_bpm"] > 10 for r in out[1:3])      # exponential recovery, τ = 40 s
+    assert out[3]["hrr60_bpm"] is None                       # next set ends 40 s later: no full minute
+
+
+def test_drift_is_relative_to_the_first_identical_set():
+    _, out = _session()
+    assert out[1]["drift"] == 1.0
+    assert 0.9 < out[2]["drift"] < 1.2                 # same effort
+    assert out[3]["drift"] > out[2]["drift"]           # harder third set
+
+
+def test_next_set_cuts_the_window_so_hrr60_needs_a_full_minute():
+    sets = [{"start_s": 30.0, "end_s": 60.0, "key": "a"}, {"start_s": 100.0, "end_s": 130.0, "key": "a"}]
+    times = [float(t) for t in range(0, 300, 5)]
+    def effort(t, start, end):          # ramp up during the set, recover after (no instant jumps)
+        if start <= t <= end:
+            return 30.0 * (t - start) / (end - start)
+        return 30.0 * math.exp(-(t - end) / 40.0) if t > end else 0.0
+    hr = [90.0 + effort(t, 30, 60) + effort(t, 100, 130) for t in times]
+    first, second = set_costs(sets, times, hr, hr_rest=55.0, hr_max=190.0)
+    assert first["hrr60_bpm"] is None                  # next set starts 40 s after the end
+    assert second["hrr60_bpm"] is not None
