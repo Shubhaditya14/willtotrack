@@ -19,3 +19,7 @@ ios/**/DerivedData/
 
 # macOS
 .DS_Store
+
+# Downloaded exercise datasets (data only) and bundled media — regenerate with scripts/import_exercises.py
+scripts/.downloads/
+ios/WillToTrack/ExerciseMedia/

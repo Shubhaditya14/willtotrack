@@ -57,3 +57,13 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-10 — Supersedes the Watch deferral above: the Watch now appears in Xcode and the app runs
   on it (Series 10, watchOS 27.0.1). The "Could not get trait set for device Watch7,11" asset
   warning is harmless.
+- 2026-12-10 — Exercise library prefers hasaneyldrm/exercises-dataset text, filling gaps from
+  free-exercise-db (supersedes the 2026-12-07 preference) — its licence is now verified: text MIT,
+  media © Gym visual and not licensed to us by cloning.
+- 2026-12-10 — Gym visual media never enters git (the repo is public): `import_exercises.py` copies
+  it into gitignored `ios/WillToTrack/ExerciseMedia/`, which Xcode bundles locally. Only
+  `exercises.json` (MIT + public-domain text) is committed.
+- 2026-12-10 — 20-muscle taxonomy (DATA_MODEL.md) with name-cue rules for deltoids and obliques
+  [OUR DESIGN]; unmappable terms (hip flexors, ankles, feet, shins) are dropped and printed.
+- 2026-12-10 — Phase 1B's GRDB database work moves into Phase 2.2 (seeding needs it); the HealthKit
+  Today screen waits until after Phase 2.

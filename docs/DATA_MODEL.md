@@ -13,7 +13,8 @@ Strength workouts we log on phone (if no Apple Workout covered it), mindful minu
 
 ## SQLite (GRDB) — App Group container
 - `exercise` (id, name, equipment, primary_muscles JSON, secondary_muscles JSON, source,
-  source_id, demo_kind [dataset_gif|alias|user_video|none], demo_ref, is_custom, archived)
+  source_id, demo_kind [dataset_gif|dataset_frames|alias|user_video|none], demo_ref, is_custom,
+  archived) — final columns set in Phase 2.2 with migration v1
 - `routine`, `routine_item` (exercise_id, order, target_sets, rep_range, notes)
 - `workout_session` (id, started_at, ended_at, routine_id?, session_rpe, hk_workout_uuid?, notes)
 - `set_log` (id, session_id, exercise_id, order, set_type, reps, weight_kg, rpe, rir,
@@ -25,6 +26,58 @@ Strength workouts we log on phone (if no Apple Workout covered it), mindful minu
   sleep_minutes, algo_version)
 - `journal_item` (id, name, kind [bool|time|amount|rating|note], unit, active, order)
 - `journal_entry` (date, item_id, value_bool, value_time, value_num, value_text)
+
+## Exercise library — bundled `exercises.json`
+
+Built by `scripts/import_exercises.py` from hasaneyldrm/exercises-dataset (text MIT; media
+© Gym visual) and yuhonas/free-exercise-db (public domain). Duplicates are merged, preferring the
+hasaneyldrm record and filling level/mechanic/force/secondary muscles from free-exercise-db.
+
+- `ios/WillToTrack/Resources/exercises.json` — committed. Top level: `dataset_version` (hash of
+  the exercise list; reseed when it changes), `muscles`, `attributions` (licence text + Gym visual
+  notice), `exercises`.
+- Each exercise: `id` (`<source>:<source_id>`, stable), `source`, `source_id`, `merged_from`
+  [{source, source_id}], `name`, `category`, `equipment`, `primary_muscles`,
+  `secondary_muscles`, `level`, `mechanic`, `force` (null when unknown), `instructions` [steps],
+  `demo` {kind: `gif`|`frames`, files, thumbnail, attribution} or null.
+- Media → `ios/WillToTrack/ExerciseMedia/` — **gitignored** (Gym visual media isn't licensed for
+  redistribution; the repo is public). Xcode bundles it flat at the app bundle root, so files are
+  looked up by name: `gv_<id>.gif` + `gv_<id>_thumb.jpg` (180×180, never resized),
+  `fedb_<id>_<n>.jpg`. A fresh clone has no media until the script is re-run.
+
+### Muscle taxonomy (20)
+
+| id | muscle | id | muscle |
+|---|---|---|---|
+| `quads` | quadriceps | `upper_back` | rhomboids, mid traps, teres |
+| `hamstrings` | hamstrings | `traps` | upper trapezius |
+| `glutes` | gluteals | `lower_back` | erector spinae |
+| `adductors` | inner thigh | `front_delts` | anterior deltoid |
+| `abductors` | outer hip (glute med/min, TFL) | `side_delts` | lateral deltoid |
+| `calves` | gastrocnemius + soleus | `rear_delts` | posterior deltoid (+ rotator cuff) |
+| `chest` | pectorals (+ serratus anterior) | `biceps` | biceps + brachialis |
+| `lats` | latissimus dorsi | `triceps` | triceps |
+| `abs` | rectus abdominis / "core" | `forearms` | forearm, wrist, grip |
+| `obliques` | obliques | `neck` | neck (incl. levator scapulae, SCM) |
+
+Mapping rules (judgment calls are printed by the script for review):
+- Source "shoulders"/"delts"/"deltoids" are split by name cue: rear (rear, reverse fly, face pull,
+  external rotation…) → side (lateral, upright, Y-raise…) → front (front, press, overhead…).
+  No cue → `front_delts` (printed). As a *secondary* muscle without a cue: `rear_delts` when the
+  exercise is a pull (primary lats/upper back/traps), else `front_delts`.
+- `abs` becomes `obliques` (with `abs` secondary) for twists, side bends, side planks, woodchops,
+  Pallof presses.
+- Approximate: middle back/rhomboids/back → upper_back, spine → lower_back, core → abs,
+  brachialis → biceps, rotator cuff → rear_delts, serratus anterior → chest, soleus → calves,
+  wrist/hand/grip → forearms, groin/inner thighs → adductors, levator scapulae/SCM → neck.
+- Dropped (not in the taxonomy): hip flexors, ankles, feet, ankle stabilizers, shins. Cardio
+  records ("cardiovascular system") have no muscle.
+
+### Equipment and category vocabularies
+
+- `equipment`: barbell, ez_bar, trap_bar, dumbbell, kettlebell, cable, machine, smith_machine,
+  band, bodyweight, medicine_ball, exercise_ball, foam_roller, cardio_machine, other.
+- `category`: strength (incl. powerlifting), olympic, strongman, plyometrics, stretching, cardio.
 
 ## Widget snapshot — JSON file in App Group (not SQLite)
 `widget_snapshot.json` written by the app after each recompute; widgets read only this file.
