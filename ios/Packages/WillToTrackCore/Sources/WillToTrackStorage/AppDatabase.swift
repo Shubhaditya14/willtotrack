@@ -335,6 +335,38 @@ public struct AppDatabase: Sendable {
                 t.column("algo_version", .integer).notNull()
             }
         }
+        // Today dials (Phase 5): scores, bands and calibration on daily_metrics; per-workout loads.
+        migrator.registerMigration("v8_daily_scores") { db in
+            try db.alter(table: "daily_metrics") { t in
+                t.add(column: "rhr_baseline_sd", .double)
+                t.add(column: "hrv_rolling", .double)
+                t.add(column: "hrv_lower", .double)
+                t.add(column: "hrv_upper", .double)
+                t.add(column: "hrv_flag", .integer).notNull().defaults(to: 0)
+                t.add(column: "sleep_baseline", .double)
+                t.add(column: "sleep_baseline_sd", .double)
+                t.add(column: "recovery_calibrating", .integer).notNull().defaults(to: 0)
+                t.add(column: "strain_score", .double)
+                t.add(column: "strain_reference", .double)
+                t.add(column: "strain_calibrating", .integer).notNull().defaults(to: 0)
+                t.add(column: "sleep_need", .double)
+                t.add(column: "sleep_score", .double)
+                t.add(column: "sleep_calibrating", .integer).notNull().defaults(to: 0)
+            }
+            try db.create(table: "workout_load") { t in
+                t.primaryKey("id", .text)                 // HealthKit UUID or "session:<id>"
+                t.column("date", .text).notNull().indexed()
+                t.column("start", .datetime).notNull()
+                t.column("end", .datetime).notNull()
+                t.column("activity", .text).notNull()
+                t.column("source", .text).notNull().check(sql: "source IN ('hr', 'srpe', 'none')")
+                t.column("load", .double).notNull()
+                t.column("hr_coverage", .double)
+                t.column("session_id", .text).references("workout_session", onDelete: .setNull)
+                t.column("computed_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+        }
         return migrator
     }
 }

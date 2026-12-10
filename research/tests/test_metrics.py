@@ -272,3 +272,28 @@ def test_srpe_factor_is_a_fit_through_the_origin():
     pairs = [(s, 0.1 * s) for s in range(100, 1100, 100)]               # exactly TRIMP = 0.1 · sRPE
     assert srpe_trimp_factor(pairs) == pytest.approx(0.1)
     assert srpe_trimp_factor(pairs[:9]) is None
+
+
+# --- daily_metrics series ------------------------------------------------------------------------
+
+from willtotrack_research.metrics.daily import daily_series  # noqa: E402
+
+
+def test_daily_series_calibrates_then_scores():
+    n = 40
+    rows = daily_series(rhr=[52.0 + (d % 3) for d in range(n)],
+                        ln_hrv=[4.1 + 0.05 * (d % 4) for d in range(n)],
+                        sleep_min=[430.0 + 10 * (d % 5) for d in range(n)],
+                        load=[0.0 if d % 3 == 0 else 60.0 + d for d in range(n)])
+    assert rows[0]["recovery"] is None and rows[0]["recovery_calibrating"] == 14
+    assert rows[13]["recovery"] is None and rows[13]["recovery_calibrating"] == 1
+    assert rows[14]["recovery"] is not None and rows[14]["recovery_calibrating"] == 0
+    assert rows[0]["strain_score"] is None and rows[0]["strain_calibrating"] == 14
+    assert all(0 <= r["strain_score"] <= 100 for r in rows[30:] if r["strain_score"] is not None)
+    assert rows[39]["sleep_need"] >= 420 and rows[39]["sleep_score"] is not None
+
+
+def test_recovery_never_comes_from_rhr_and_sleep_alone():
+    n = 30
+    rows = daily_series(rhr=[55.0] * n, ln_hrv=[None] * n, sleep_min=[420.0] * n, load=[0.0] * n)
+    assert all(r["recovery"] is None for r in rows)

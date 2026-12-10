@@ -121,6 +121,7 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
             return DailyOutcome(
                 day: day,
                 hrvMs: hrvValues.isEmpty ? nil : hrvValues.reduce(0, +) / Double(hrvValues.count),
+                hrvLnMean: hrvValues.isEmpty ? nil : hrvValues.map { Foundation.log($0) }.reduce(0, +) / Double(hrvValues.count),
                 rhrBpm: rhrByDay[day].map { $0.reduce(0, +) / Double($0.count) },
                 sleepMinutes: night.map { $0.asleep / 60 },
                 deepSleepMinutes: night.map { ($0.stages[.deep] ?? 0) / 60 })
@@ -165,6 +166,12 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
             if let value = HeartRateMetrics.observedHRMax(hr) { best = max(best ?? value, value) }
         }
         return best
+    }
+
+    func vo2MaxSamples(from start: Date) async throws -> [HealthSample] {
+        try await quantities(.vo2Max, HKUnit(from: "ml/kg*min"),
+                             HKQuery.predicateForSamples(withStart: start, end: Date(), options: []))
+            .map { HealthSample(date: $0.0, value: $0.1, unit: "mL/kg/min", source: "Apple Watch") }
     }
 
     func profile() async -> HealthProfile {

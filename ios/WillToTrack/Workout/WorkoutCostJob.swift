@@ -39,14 +39,13 @@ nonisolated struct WorkoutCostJob: Sendable {
             return .noWatchWorkout
         }
 
-        let profile = await health.profile()
-        guard let (hrMax, hrMaxSource) = try await hrMax(at: start, profile: profile) else {
+        guard let (hrMax, hrMaxSource) = try await HeartRateProfile.hrMax(database: database, health: health, at: start) else {
             return .missing("Add your date of birth in Settings ▸ Profile (needed for HRmax until the Watch has seen a hard effort).")
         }
         guard let hrRest = try await health.restingHeartRateMedian(days: 7, endingAt: start), hrMax > hrRest else {
             return .missing("No resting heart rate from your Watch in the week before this workout.")
         }
-        let sex = try await database.profileValue("sex") ?? profile.sex
+        let sex = try await HeartRateProfile.sex(database: database, health: health)?.rawValue
 
         let samples = try await health.heartRate(from: matched.start.addingTimeInterval(-60),
                                                  to: max(matched.end, end).addingTimeInterval(180))
@@ -89,23 +88,5 @@ nonisolated struct WorkoutCostJob: Sendable {
                               hrCoverage: nil, srpeLoad: srpe, hrRestBPM: nil, hrMaxBPM: nil, hrMaxSource: nil,
                               sex: nil, computedAt: Date(), algoVersion: version),
             sets: [])
-    }
-
-    /// Observed spike-filtered HRmax over the last year (cached a week), else Tanaka from age.
-    private func hrMax(at date: Date, profile: HealthProfile) async throws -> (Double, String)? {
-        let checked = try await database.profileValue("hr_max_checked").flatMap(Double.init)
-        var observed = try await database.profileValue("hr_max_observed").flatMap(Double.init)
-        if checked == nil || Date().timeIntervalSince1970 - (checked ?? 0) > 7 * 86_400 {
-            observed = try await health.observedHRMax(days: 365, endingAt: Date())
-            try await database.setProfileValue("hr_max_observed", observed.map { String($0) })
-            try await database.setProfileValue("hr_max_checked", String(Date().timeIntervalSince1970))
-        }
-        if let observed { return (observed, "observed") }
-        let storedBirthDay = try await database.profileValue("birth_date")
-        let stored = storedBirthDay.flatMap { JournalDay.interval($0) }?.start
-        let healthBirth = profile.dateOfBirth.flatMap { Calendar.current.date(from: $0) }
-        guard let birth = stored ?? healthBirth else { return nil }
-        let age = date.timeIntervalSince(birth) / (365.25 * 86_400)
-        return (HeartRateMetrics.hrMaxTanaka(ageYears: age), "tanaka")
     }
 }

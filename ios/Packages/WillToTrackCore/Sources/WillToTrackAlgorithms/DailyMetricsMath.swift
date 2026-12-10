@@ -185,3 +185,54 @@ public enum DailyScores {
         return cross / square
     }
 }
+
+/// Day-by-day daily_metrics values, ported from research/…/metrics/daily.py (fixtures daily.json).
+public enum DailySeries {
+    public struct Day: Equatable, Sendable {
+        public var fitness, fatigue, form: Double
+        public var hrvRolling, hrvBaseline, hrvBaselineSD, hrvLower, hrvUpper: Double?
+        public var hrvFlag: Int
+        public var rhrBaseline, rhrBaselineSD, sleepBaseline, sleepBaselineSD: Double?
+        public var recovery: Recovery.Result
+        /// > 0 = HRV nights still needed before recovery is scored.
+        public var recoveryCalibrating: Int
+        public var strain: DailyScores.Score
+        public var sleepNeed: DailyScores.Score
+        public var sleepScore: Double?
+    }
+
+    /// One entry per consecutive day: Apple resting HR, nightly mean ln(SDNN) during sleep, asleep
+    /// minutes of the night ending that morning, daily load (TRIMP AU, rest days 0).
+    /// Recovery stays nil until the HRV baseline exists — never scored from RHR/sleep alone.
+    public static func compute(rhr: [Double?], lnHRV: [Double?], sleepMinutes: [Double?],
+                               load: [Double]) -> [Day] {
+        precondition(rhr.count == load.count && lnHRV.count == load.count && sleepMinutes.count == load.count,
+                     "all inputs need one value per day")
+        let ff = LoadModel.fitnessFatigue(dailyLoad: load)
+        let hb = HRVBaseline.compute(dailyLnHRV: lnHRV)
+        return load.indices.map { t in
+            let rhrBase = HRVBaseline.previousWindow(rhr, at: t)
+            let sleepBase = HRVBaseline.previousWindow(sleepMinutes, at: t)
+            let hrvNights = lnHRV[max(0, t - 60)..<t].compactMap { $0 }.count
+            let recovery: Recovery.Result
+            if let mean = hb.baselineMean[t], let sd = hb.baselineSD[t] {
+                recovery = Recovery.score(hrvZ: Recovery.zScore(lnHRV[t], mean: mean, sd: sd),
+                                          rhrZ: Recovery.zScore(rhr[t], mean: rhrBase?.mean, sd: rhrBase?.sd),
+                                          sleepZ: Recovery.zScore(sleepMinutes[t], mean: sleepBase?.mean, sd: sleepBase?.sd))
+            } else {
+                recovery = Recovery.Result(score: nil, hrv: nil, rhr: nil, sleep: nil)
+            }
+            let need = DailyScores.sleepNeed(previousAsleepMinutes: sleepMinutes[max(0, t - 60)..<t].compactMap { $0 })
+            return Day(fitness: ff.fitness[t], fatigue: ff.fatigue[t], form: ff.form[t],
+                       hrvRolling: hb.rollingMean[t], hrvBaseline: hb.baselineMean[t], hrvBaselineSD: hb.baselineSD[t],
+                       hrvLower: hb.lower[t], hrvUpper: hb.upper[t], hrvFlag: hb.flag[t],
+                       rhrBaseline: rhrBase?.mean, rhrBaselineSD: rhrBase?.sd,
+                       sleepBaseline: sleepBase?.mean, sleepBaselineSD: sleepBase?.sd,
+                       recovery: recovery,
+                       recoveryCalibrating: hb.baselineMean[t] != nil ? 0 : max(1, 14 - hrvNights),
+                       strain: DailyScores.strain(load: load[t], previousLoads: Array(load[max(0, t - 90)..<t])),
+                       sleepNeed: need,
+                       sleepScore: DailyScores.sleepScore(asleepMinutes: sleepMinutes[t], needMinutes: need.value))
+        }
+    }
+}

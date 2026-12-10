@@ -21,6 +21,16 @@ final class AppModel {
     private(set) var activations = 0
     var selectedTab = AppTab.today
 
+    enum DailyStatus: Equatable {
+        case idle
+        case running(DailyMetricsPipeline.Progress)
+        case done(Date)
+        case failed(String)
+    }
+
+    private(set) var dailyStatus = DailyStatus.idle
+    private var lastDailyRun: Date?
+
     init(database: AppDatabase, health: any HealthDataSource) {
         self.database = database
         self.health = health
@@ -32,6 +42,26 @@ final class AppModel {
         AppDatabase.resume()
         activations += 1
         Task { await seedIfNeeded() }
+        Task { await refreshDailyMetrics() }
+    }
+
+    /// Recomputes daily_metrics from Health (at most every 10 min unless forced).
+    func refreshDailyMetrics(force: Bool = false) async {
+        if case .running = dailyStatus { return }
+        if !force, let last = lastDailyRun, Date().timeIntervalSince(last) < 600 { return }
+        guard health.isAvailable, (try? await health.authorizationRequest()) == .alreadyRequested else { return }
+        dailyStatus = .running(.init(message: "Updating…", fraction: nil))
+        do {
+            _ = try await DailyMetricsPipeline(database: database, health: health).run { progress in
+                Task { @MainActor in
+                    if case .running = self.dailyStatus { self.dailyStatus = .running(progress) }
+                }
+            }
+            lastDailyRun = Date()
+            dailyStatus = .done(Date())
+        } catch {
+            dailyStatus = .failed(String(describing: error))
+        }
     }
 
     /// Seeds the exercise table from the bundled exercises.json when its version changed.

@@ -121,14 +121,17 @@ public struct DailyOutcome: Equatable, Sendable {
     public var day: String
     /// Mean HRV SDNN during the night that ended this morning.
     public var hrvMs: Double?
+    /// Mean of ln(SDNN) over those readings (what the §3 baseline uses).
+    public var hrvLnMean: Double?
     public var rhrBpm: Double?
     public var sleepMinutes: Double?
     public var deepSleepMinutes: Double?
 
-    public init(day: String, hrvMs: Double? = nil, rhrBpm: Double? = nil, sleepMinutes: Double? = nil,
-                deepSleepMinutes: Double? = nil) {
+    public init(day: String, hrvMs: Double? = nil, hrvLnMean: Double? = nil, rhrBpm: Double? = nil,
+                sleepMinutes: Double? = nil, deepSleepMinutes: Double? = nil) {
         self.day = day
         self.hrvMs = hrvMs
+        self.hrvLnMean = hrvLnMean ?? hrvMs.map { log($0) }
         self.rhrBpm = rhrBpm
         self.sleepMinutes = sleepMinutes
         self.deepSleepMinutes = deepSleepMinutes
@@ -213,6 +216,8 @@ public protocol HealthDataSource: Sendable {
     /// Spike-filtered highest HR across workouts in the `days` before `date` (shared inputs).
     func observedHRMax(days: Int, endingAt date: Date) async throws -> Double?
     func profile() async -> HealthProfile
+    /// VO2 max estimates since `start` (Today trend card).
+    func vo2MaxSamples(from start: Date) async throws -> [HealthSample]
 }
 
 /// Realistic sample values for SwiftUI previews and tests.
@@ -294,6 +299,14 @@ public struct FakeHealthDataSource: HealthDataSource {
 
     public func observedHRMax(days: Int, endingAt date: Date) async throws -> Double? {
         hasData ? 191 : nil
+    }
+
+    public func vo2MaxSamples(from start: Date) async throws -> [HealthSample] {
+        guard hasData else { return [] }
+        return (0..<12).map { i in
+            HealthSample(date: Date().addingTimeInterval(-Double(11 - i) * 14 * 86_400),
+                         value: 45.5 + 0.2 * Double(i), unit: "mL/kg/min", source: "Apple Watch")
+        }
     }
 
     public func profile() async -> HealthProfile {

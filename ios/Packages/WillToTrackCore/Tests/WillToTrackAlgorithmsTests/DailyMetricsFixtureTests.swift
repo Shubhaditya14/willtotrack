@@ -95,3 +95,31 @@ private func allClose(_ got: [Double?], _ expected: Any?) -> Bool {
         #expect(Fixture.close(DailyScores.srpeTrimpFactor(pairs: pairs), c["expected"]), "\(c["name"] ?? "")")
     }
 }
+
+@Test func dailySeriesMatchesPython() throws {
+    for c in try Fixture.cases("daily", "daily_series") {
+        let input = try #require(c["input"] as? [String: Any])
+        let days = DailySeries.compute(rhr: optionals(input["rhr"]), lnHRV: optionals(input["ln_hrv"]),
+                                       sleepMinutes: optionals(input["sleep_min"]), load: Fixture.doubles(input["load"]))
+        let expected = try #require(c["expected"] as? [[String: Any]])
+        #expect(days.count == expected.count)
+        for (i, (d, e)) in zip(days, expected).enumerated() {
+            let comps = e["recovery_components"] as? [String: Any] ?? [:]
+            let pairs: [(Double?, Any?)] = [
+                (d.fitness, e["fitness"]), (d.fatigue, e["fatigue"]), (d.form, e["form"]),
+                (d.hrvRolling, e["hrv_rolling"]), (d.hrvBaseline, e["hrv_baseline"]), (d.hrvBaselineSD, e["hrv_baseline_sd"]),
+                (d.hrvLower, e["hrv_lower"]), (d.hrvUpper, e["hrv_upper"]),
+                (d.rhrBaseline, e["rhr_baseline"]), (d.rhrBaselineSD, e["rhr_baseline_sd"]),
+                (d.sleepBaseline, e["sleep_baseline"]), (d.sleepBaselineSD, e["sleep_baseline_sd"]),
+                (d.recovery.score, e["recovery"]), (d.recovery.hrv, comps["hrv"]), (d.recovery.rhr, comps["rhr"]),
+                (d.recovery.sleep, comps["sleep"]), (d.strain.value, e["strain_score"]),
+                (d.strain.reference, e["strain_reference"]), (d.sleepNeed.value, e["sleep_need"]),
+                (d.sleepScore, e["sleep_score"]),
+            ]
+            #expect(pairs.allSatisfy { Fixture.close($0.0, $0.1) }, "day \(i)")
+            #expect(d.hrvFlag == e["hrv_flag"] as? Int && d.recoveryCalibrating == e["recovery_calibrating"] as? Int
+                    && d.strain.calibratingRemaining == e["strain_calibrating"] as? Int
+                    && d.sleepNeed.calibratingRemaining == e["sleep_calibrating"] as? Int, "day \(i)")
+        }
+    }
+}

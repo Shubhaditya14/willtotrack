@@ -21,6 +21,7 @@ from willtotrack_research.metrics import ALGO_VERSION
 from willtotrack_research.metrics.heart_rate import hr_max_tanaka, observed_hr_max, percent_hrr
 from willtotrack_research.metrics.hrv import hrv_baseline
 from willtotrack_research.metrics.journal import consistency, current_streak, group_difference
+from willtotrack_research.metrics.daily import daily_series
 from willtotrack_research.metrics.scores import sleep_need, sleep_score, srpe_trimp_factor, strain_score
 from willtotrack_research.metrics.set_cost import set_costs
 from willtotrack_research.metrics.load import fitness_fatigue, session_rpe_load
@@ -317,6 +318,19 @@ def scores_fixture() -> dict:
     }
 
 
+def daily_fixture() -> dict:
+    """150 synthetic days with gaps: Watch off some nights, no RHR on a few days, rest days."""
+    rng = np.random.default_rng(31)
+    days = 150
+    load = [0.0 if d % 7 in (2, 5) else round(float(rng.gamma(3.0, 25.0)), 3) for d in range(days)]
+    rhr = [None if d % 23 == 4 else round(float(52 + rng.normal(0, 2)), 2) for d in range(days)]
+    ln_hrv = [None if d % 11 == 3 else round(float(math.log(60) + rng.normal(0, 0.12)), 4) for d in range(days)]
+    sleep = [None if d % 13 == 6 else round(float(rng.normal(440, 40)), 1) for d in range(days)]
+    return {"daily_series": [_case("synthetic_150d", daily_series, rhr=rhr, ln_hrv=ln_hrv, sleep_min=sleep, load=load),
+                             _case("first_week_all_calibrating", daily_series, rhr=rhr[:7], ln_hrv=ln_hrv[:7],
+                                   sleep_min=sleep[:7], load=load[:7])]}
+
+
 BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "heart_rate": (heart_rate_fixture, "Shared inputs (Tanaka 2001, Karvonen 1957, observed HRmax [OUR DESIGN])"),
     "trimp": (trimp_fixture, "§1 Banister 1991 / Edwards 1993 TRIMP"),
@@ -327,6 +341,7 @@ BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "journal": (journal_fixture, "§10 journal insights: moving block bootstrap (Künsch 1989), streaks"),
     "set_cost": (set_cost_fixture, "§6 per-set cost [OUR DESIGN]: %HRR (Karvonen 1957), HRR60 (Cole 1999)"),
     "scores": (scores_fixture, "§1b strain score, §4b sleep score [OUR DESIGN]; sleep floor Watson 2015"),
+    "daily": (daily_fixture, "daily_metrics series: §2 load, §3 HRV band, §4 recovery draft, §1b/§4b scores"),
 }
 
 
