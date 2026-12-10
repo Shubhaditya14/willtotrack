@@ -85,6 +85,11 @@ public struct AppDatabase: Sendable {
             }
             try db.create(index: "exercise_on_name", on: "exercise", columns: ["name"])
         }
+        migrator.registerMigration("v2_exercise_aliases") { db in
+            try db.alter(table: "exercise") { t in
+                t.add(column: "aliases", .jsonText).notNull().defaults(to: "[]")
+            }
+        }
         return migrator
     }
 }

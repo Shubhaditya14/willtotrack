@@ -19,6 +19,7 @@ public struct ExerciseLibraryFile: Decodable, Sendable {
         var source: String
         var sourceID: String
         var name: String
+        var aliases: [String] = []
         var category: ExerciseCategory
         var equipment: Equipment
         var primaryMuscles: [Muscle]
@@ -30,27 +31,74 @@ public struct ExerciseLibraryFile: Decodable, Sendable {
         var demo: Demo?
 
         struct Demo: Decodable, Sendable {
-            var kind: String           // "gif" | "frames"
+            enum Kind: String, Decodable, Sendable { case gif, frames, alias }
+            var kind: Kind
             var files: [String]
+            var ref: String?            // alias: the exercise whose demo is shown
             var thumbnail: String?
             var attribution: String?
         }
 
         enum CodingKeys: String, CodingKey {
-            case id, source, name, category, equipment, level, mechanic, force, instructions, demo
+            case id, source, name, aliases, category, equipment, level, mechanic, force
+            case instructions, demo
             case sourceID = "source_id"
             case primaryMuscles = "primary_muscles"
             case secondaryMuscles = "secondary_muscles"
         }
 
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            source = try c.decode(String.self, forKey: .source)
+            sourceID = try c.decode(String.self, forKey: .sourceID)
+            name = try c.decode(String.self, forKey: .name)
+            aliases = try c.decodeIfPresent([String].self, forKey: .aliases) ?? []
+            category = try c.decode(ExerciseCategory.self, forKey: .category)
+            equipment = try c.decode(Equipment.self, forKey: .equipment)
+            primaryMuscles = try c.decode([Muscle].self, forKey: .primaryMuscles)
+            secondaryMuscles = try c.decode([Muscle].self, forKey: .secondaryMuscles)
+            level = try c.decodeIfPresent(String.self, forKey: .level)
+            mechanic = try c.decodeIfPresent(String.self, forKey: .mechanic)
+            force = try c.decodeIfPresent(String.self, forKey: .force)
+            instructions = try c.decode([String].self, forKey: .instructions)
+            demo = try c.decodeIfPresent(Demo.self, forKey: .demo)
+        }
+
+        init(id: String, source: String, sourceID: String, name: String, aliases: [String] = [],
+             category: ExerciseCategory, equipment: Equipment, primaryMuscles: [Muscle],
+             secondaryMuscles: [Muscle], level: String? = nil, mechanic: String? = nil,
+             force: String? = nil, instructions: [String], demo: Demo?) {
+            self.id = id
+            self.source = source
+            self.sourceID = sourceID
+            self.name = name
+            self.aliases = aliases
+            self.category = category
+            self.equipment = equipment
+            self.primaryMuscles = primaryMuscles
+            self.secondaryMuscles = secondaryMuscles
+            self.level = level
+            self.mechanic = mechanic
+            self.force = force
+            self.instructions = instructions
+            self.demo = demo
+        }
+
         var exercise: Exercise {
-            Exercise(
-                id: id, name: name, category: category, equipment: equipment,
+            let kind: DemoKind = switch demo?.kind {
+            case .gif: .datasetGIF
+            case .frames: .datasetFrames
+            case .alias: .alias
+            case nil: .none
+            }
+            return Exercise(
+                id: id, name: name, aliases: aliases, category: category, equipment: equipment,
                 primaryMuscles: primaryMuscles, secondaryMuscles: secondaryMuscles,
                 level: level, mechanic: mechanic, force: force, instructions: instructions,
-                demoKind: demo.map { $0.kind == "gif" ? .datasetGIF : .datasetFrames } ?? .none,
-                demoFiles: demo?.files ?? [], thumbnail: demo?.thumbnail,
-                attribution: demo?.attribution, source: source, sourceID: sourceID)
+                demoKind: kind, demoFiles: demo?.files ?? [], demoRef: demo?.ref,
+                thumbnail: demo?.thumbnail, attribution: demo?.attribution, source: source,
+                sourceID: sourceID)
         }
     }
 
@@ -62,6 +110,8 @@ public struct ExerciseLibraryFile: Decodable, Sendable {
 public struct SeedResult: Equatable, Sendable {
     public var inserted = 0
     public var updated = 0
+    /// Dataset rows no longer in the library (e.g. merged as duplicates) that were deleted.
+    public var removed = 0
     /// Dataset rows left alone because I edited them.
     public var keptUserEdits = 0
     /// True when the stored dataset_version already matched: nothing was read or written.
@@ -85,7 +135,8 @@ extension AppDatabase {
     /// - new dataset exercises are inserted;
     /// - unchanged rows are not written; changed rows are updated, keeping my `archived` choice;
     /// - custom rows (`is_custom`) and dataset rows I edited (`user_edited`) are never touched;
-    /// - rows that disappeared from the dataset stay (workouts may reference them).
+    /// - other rows that disappeared from the library are deleted. Nothing references exercises
+    ///   yet; once workouts do (Phase 2.4), referenced rows must be archived instead.
     func seedExercises(_ library: ExerciseLibraryFile, _ db: Database) throws -> SeedResult {
         var result = SeedResult()
         guard try meta(ExerciseSeeding.versionKey, db) != library.datasetVersion else {
@@ -109,6 +160,11 @@ extension AppDatabase {
                 result.updated += 1
             }
         }
+        let bundled = Set(library.exercises.map(\.id))
+        let stale = try String.fetchAll(
+            db, sql: "SELECT id FROM exercise WHERE is_custom = 0 AND user_edited = 0"
+        ).filter { !bundled.contains($0) }
+        result.removed = try Exercise.deleteAll(db, keys: stale)
         try setMeta(ExerciseSeeding.versionKey, library.datasetVersion, db)
         return result
     }

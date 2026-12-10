@@ -9,6 +9,13 @@ them is executed):
                                    NOT licensed to us — media stays out of git)
   - yuhonas/free-exercise-db       Unlicense (public domain), two photos per exercise
 
+Curated, committed inputs (WillToTrack's own data, [OUR DESIGN]):
+  - scripts/exercise_aliases.json  common gym names for dataset exercises ("Nordic curl" ->
+                                   Natural Glute Ham Raise); each entry repeats the target name so
+                                   a wrong id fails the import
+  - scripts/exercise_extras.json   common exercises missing from both datasets (source
+                                   "willtotrack"); demo_alias borrows another exercise's demo
+
 Outputs:
   - ios/WillToTrack/Resources/exercises.json   committed (text data only)
   - ios/WillToTrack/ExerciseMedia/             gitignored; Xcode bundles it on this Mac
@@ -34,7 +41,9 @@ DOWNLOADS = ROOT / "scripts" / ".downloads"
 OUT_JSON = ROOT / "ios" / "WillToTrack" / "Resources" / "exercises.json"
 OUT_MEDIA = ROOT / "ios" / "WillToTrack" / "ExerciseMedia"
 
-GV, FEDB = "hasaneyldrm", "free-exercise-db"
+GV, FEDB, EXTRA = "hasaneyldrm", "free-exercise-db", "willtotrack"
+ALIASES_JSON = ROOT / "scripts" / "exercise_aliases.json"
+EXTRAS_JSON = ROOT / "scripts" / "exercise_extras.json"
 REPOS = {
     GV: ("https://github.com/hasaneyldrm/exercises-dataset.git", "exercises-dataset"),
     FEDB: ("https://github.com/yuhonas/free-exercise-db.git", "free-exercise-db"),
@@ -123,15 +132,15 @@ EQUIPMENT_WORDS = {
 }
 STOPWORDS = {"the", "with", "on", "a", "of", "to", "and", "in", "male", "female"}
 COMPOUNDS = {"sit up": "situp", "push up": "pushup", "pull up": "pullup", "chin up": "chinup",
-             "step up": "stepup", "flyes": "fly", "flye": "fly", "e-z": "ez"}
+             "step up": "stepup", "flyes": "fly", "flye": "fly"}
 
 
 def name_tokens(name: str, ignore: frozenset[str] | set[str] = frozenset()) -> frozenset[str]:
     """Order-insensitive word set without punctuation, simple plurals or `ignore` words."""
-    s = name.lower().replace("3/4", "34").replace("3_4", "34")
+    s = name.lower().replace("3/4", "34").replace("3_4", "34").replace("e-z", "ez")
+    s = re.sub(r"['’]", "", s).replace("-", " ")    # farmer's -> farmers, glute-ham -> glute ham
     for a, b in COMPOUNDS.items():
-        s = s.replace(a, b)
-    s = re.sub(r"(\w)-(\w)", r"\1\2", s)          # sit-up -> situp
+        s = s.replace(a, b)                         # sit up -> situp (also from sit-up)
     s = re.sub(r"[^a-z0-9. ]+", " ", s).replace("v. ", "v")
     out = set()
     for w in s.split():
@@ -160,8 +169,8 @@ def display_name(name: str) -> str:
     for i, w in enumerate(name.split()):
         if i and w in SMALL_WORDS:
             words.append(w)
-        elif w.lower() == "ez":
-            words.append("EZ")
+        elif w.lower() in ("ez", "jm"):
+            words.append(w.upper())
         else:
             words.append("-".join(re.sub(r"^(\W*)(\w)", lambda m: m[1] + m[2].upper(), p)
                                   for p in w.split("-")))
@@ -364,10 +373,60 @@ def gv_license_text(path: Path) -> str:
     return text.split("-" * 20)[0].strip()   # MIT part only (the media exception follows)
 
 
+# --- Curated additions ---------------------------------------------------------------------------
+
+
+def load_extras(exercises: list[dict], path: Path = EXTRAS_JSON) -> list[dict]:
+    """Exercises missing from both datasets, from scripts/exercise_extras.json."""
+    by_id = {r["id"]: r for r in exercises}
+    names = {r["name"].lower() for r in exercises}
+    out = []
+    for e in json.loads(path.read_text()):
+        assert e["name"].lower() not in names, f"extra {e['name']!r} duplicates an existing name"
+        assert e["equipment"] in set(EQUIPMENT.values()), (e["name"], e["equipment"])
+        assert set(e["primary_muscles"] + e["secondary_muscles"]) <= set(MUSCLES), e["name"]
+        demo = None
+        if e["demo_alias"]:
+            target = by_id.get(e["demo_alias"])
+            assert target and target["demo"], f"{e['name']}: demo_alias {e['demo_alias']} has no demo"
+            demo = {"kind": "alias", "ref": target["id"], "files": [],
+                    "thumbnail": target["demo"]["thumbnail"], "attribution": None}
+        names.add(e["name"].lower())
+        out.append({
+            "id": f"{EXTRA}:{e['slug']}", "source": EXTRA, "source_id": e["slug"],
+            "name": e["name"], "category": "strength", "equipment": e["equipment"],
+            "primary_muscles": e["primary_muscles"], "secondary_muscles": e["secondary_muscles"],
+            "level": None, "mechanic": None, "force": None, "instructions": e["instructions"],
+            "aliases": e["aliases"], "merged_from": [], "demo": demo, "_media": [],
+        })
+    return out
+
+
+def apply_aliases(exercises: list[dict], path: Path = ALIASES_JSON) -> int:
+    """Attach common gym names from scripts/exercise_aliases.json; returns how many were added."""
+    by_id = {r["id"]: r for r in exercises}
+    added = 0
+    for entry in json.loads(path.read_text()):
+        r = by_id.get(entry["id"])
+        assert r, f"alias target {entry['id']} ({entry['name']}) not in the library"
+        assert r["name"] == entry["name"], f"{entry['id']} is {r['name']!r}, not {entry['name']!r}"
+        for alias in entry["aliases"]:
+            assert alias.strip() and alias not in r["aliases"], (entry["id"], alias)
+            r["aliases"].append(alias)
+            added += 1
+    return added
+
+
 def build(downloads: Path, copy_media: bool) -> dict:
     review = Review()
     gv_path, fedb_path = ensure_clone(GV, downloads), ensure_clone(FEDB, downloads)
     exercises, pairs = merge(load_gv(gv_path, review), load_fedb(fedb_path, review))
+    for r in exercises:
+        r.setdefault("aliases", [])
+    extras = load_extras(exercises)
+    exercises += extras
+    n_aliases = apply_aliases(exercises)
+    print(f"curated: {len(extras)} extra exercises, {n_aliases} aliases")
     exercises.sort(key=lambda r: (r["name"].lower(), r["id"]))
 
     media = [m for r in exercises for m in r.pop("_media")]

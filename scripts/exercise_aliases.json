@@ -1,0 +1,21 @@
+[
+ {"id": "free-exercise-db:Natural_Glute_Ham_Raise", "name": "Natural Glute Ham Raise", "aliases": ["Nordic curl", "Nordic hamstring curl", "Natural GHR"]},
+ {"id": "hasaneyldrm:3193", "name": "Glute-Ham Raise", "aliases": ["GHR", "Glute ham developer"]},
+ {"id": "hasaneyldrm:0410", "name": "Dumbbell Single Leg Split Squat", "aliases": ["Bulgarian split squat", "Rear-foot-elevated split squat", "RFESS"]},
+ {"id": "hasaneyldrm:1757", "name": "Dumbbell Single Leg Deadlift", "aliases": ["Single-leg RDL", "Single-leg Romanian deadlift"]},
+ {"id": "hasaneyldrm:0085", "name": "Barbell Romanian Deadlift", "aliases": ["RDL"]},
+ {"id": "hasaneyldrm:0032", "name": "Barbell Deadlift", "aliases": ["Conventional deadlift"]},
+ {"id": "hasaneyldrm:0043", "name": "Barbell Full Squat", "aliases": ["Back squat"]},
+ {"id": "hasaneyldrm:1457", "name": "Barbell Standing Wide Military Press", "aliases": ["Overhead press", "OHP", "Strict press"]},
+ {"id": "hasaneyldrm:0292", "name": "Dumbbell One Arm Bent-Over Row", "aliases": ["Kroc row", "Single-arm dumbbell row"]},
+ {"id": "hasaneyldrm:0327", "name": "Dumbbell Incline Row", "aliases": ["Chest-supported row", "Chest-supported dumbbell row"]},
+ {"id": "hasaneyldrm:0248", "name": "Cambered Bar Lying Row", "aliases": ["Seal row"]},
+ {"id": "hasaneyldrm:0596", "name": "Lever Seated Fly", "aliases": ["Pec deck", "Machine fly"]},
+ {"id": "free-exercise-db:Butterfly", "name": "Butterfly", "aliases": ["Pec deck"]},
+ {"id": "hasaneyldrm:2133", "name": "Farmers Walk", "aliases": ["Farmer carry", "Farmer's carry"]},
+ {"id": "free-exercise-db:Ab_Roller", "name": "Ab Roller", "aliases": ["Ab wheel", "Ab wheel rollout"]},
+ {"id": "hasaneyldrm:0128", "name": "Battling Ropes", "aliases": ["Battle ropes"]},
+ {"id": "free-exercise-db:Rowing_Stationary", "name": "Rowing, Stationary", "aliases": ["Rowing machine", "Rower", "Erg"]},
+ {"id": "free-exercise-db:Fan_Bike", "name": "Fan Bike", "aliases": ["Assault bike", "Echo bike", "Air bike (machine)"]},
+ {"id": "hasaneyldrm:0003", "name": "Air Bike", "aliases": ["Bicycle crunch"]}
+]

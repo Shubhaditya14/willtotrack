@@ -1,5 +1,6 @@
 import SwiftUI
 import WillToTrackModels
+import WillToTrackStorage
 
 struct ExerciseDetailView: View {
     let exercise: Exercise
@@ -9,11 +10,6 @@ struct ExerciseDetailView: View {
             Section {
                 ExerciseDemoView(exercise: exercise)
                     .frame(maxWidth: .infinity)
-                if let attribution = exercise.attribution {
-                    Text(attribution)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
             }
 
             Section("Muscles") {
@@ -24,6 +20,9 @@ struct ExerciseDetailView: View {
             }
 
             Section("Details") {
+                if !exercise.aliases.isEmpty {
+                    LabeledContent("Also called", value: exercise.aliases.joined(separator: ", "))
+                }
                 LabeledContent("Equipment", value: exercise.equipment.displayName)
                 LabeledContent("Category", value: exercise.category.displayName)
                 if let level = exercise.level { LabeledContent("Level", value: level.capitalized) }
@@ -60,14 +59,35 @@ struct ExerciseDetailView: View {
     }
 }
 
-/// Looping GIF, two-photo flipbook, or a placeholder.
+/// Looping GIF, two-photo flipbook, or a placeholder, with the media's copyright notice.
+/// An `alias` demo shows another exercise's demo (and that exercise's notice).
 struct ExerciseDemoView: View {
     let exercise: Exercise
+    @Environment(AppModel.self) private var app
+    @State private var source: Exercise?
     @State private var gif: UIImage?
     @State private var frames: [UIImage] = []
     @State private var loaded = false
 
     var body: some View {
+        VStack(spacing: 8) {
+            demo
+            if let source, source.id != exercise.id {
+                Text("Demo: \(source.name)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if let attribution = source?.attribution {
+                Text(attribution)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: exercise.id) { await load() }
+    }
+
+    @ViewBuilder
+    private var demo: some View {
         Group {
             if let gif {
                 AnimatedImage(image: gif)
@@ -81,30 +101,37 @@ struct ExerciseDemoView: View {
             } else if loaded {
                 ContentUnavailableView(
                     "No demo", systemImage: "photo",
-                    description: Text(exercise.demoFiles.isEmpty
-                        ? "This exercise has no demo."
+                    description: Text((source ?? exercise).demoFiles.isEmpty
+                        ? "This exercise has no demo yet."
                         : "Demo media isn't in this build — run scripts/import_exercises.py and rebuild."))
             } else {
                 ProgressView().frame(height: 240)
             }
         }
-        .task(id: exercise.id) {
-            switch exercise.demoKind {
-            case .datasetGIF:
-                if let file = exercise.demoFiles.first {
-                    gif = await ExerciseMedia.animatedGIF(named: file)
-                }
-            case .datasetFrames:
-                var images: [UIImage] = []
-                for file in exercise.demoFiles {
-                    if let image = await ExerciseMedia.image(named: file) { images.append(image) }
-                }
-                frames = images
-            case .alias, .userVideo, .none:
-                break  // Phase 2.3
-            }
-            loaded = true
+    }
+
+    private func load() async {
+        var shown = exercise
+        if exercise.demoKind == .alias, let ref = exercise.demoRef,
+           let target = try? await app.database.exercise(id: ref) {
+            shown = target
         }
+        source = shown
+        switch shown.demoKind {
+        case .datasetGIF:
+            if let file = shown.demoFiles.first {
+                gif = await ExerciseMedia.animatedGIF(named: file)
+            }
+        case .datasetFrames:
+            var images: [UIImage] = []
+            for file in shown.demoFiles {
+                if let image = await ExerciseMedia.image(named: file) { images.append(image) }
+            }
+            frames = images
+        case .alias, .userVideo, .none:
+            break  // user videos: Phase 2.3
+        }
+        loaded = true
     }
 }
 
@@ -117,4 +144,5 @@ struct ExerciseDemoView: View {
             demoFiles: ["gv_0001.gif"], attribution: "© Gym visual — https://gymvisual.com/",
             source: "hasaneyldrm", sourceID: "0001"))
     }
+    .environment(AppModel.preview())
 }

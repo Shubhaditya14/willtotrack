@@ -91,10 +91,56 @@ def test_committed_json_is_consistent():
     assert len({r["name"].lower() for r in ex}) == len(ex)
     for r in ex:
         assert set(r["primary_muscles"] + r["secondary_muscles"]) <= set(ie.MUSCLES), r["id"]
-        assert r["source"] in (ie.GV, ie.FEDB) and r["source_id"]
+        assert r["source"] in (ie.GV, ie.FEDB, ie.EXTRA) and r["source_id"]
         if r["demo"] and r["demo"]["kind"] == "gif":
             assert r["demo"]["attribution"] == ie.GYM_VISUAL, r["id"]
 
 
 def test_committed_json_has_zercher_squat():
     assert any(r["name"] == "Barbell Zercher Squat" for r in DOC["exercises"])
+
+
+# --- Curated aliases and extras ------------------------------------------------------------------
+
+def test_hyphens_and_apostrophes_do_not_split_duplicates():
+    assert ie.name_tokens("Glute-Ham Raise") == ie.name_tokens("Glute Ham Raise")
+    assert ie.name_tokens("Farmer's Walk") == ie.name_tokens("Farmers Walk")
+    assert ie.name_tokens("Sit-Up") == ie.name_tokens("Situp")
+
+
+def test_alias_with_wrong_target_name_fails(tmp_path):
+    lib = [dict(record(ie.GV, "0001", "Barbell Zercher Squat"), aliases=[])]
+    bad = tmp_path / "aliases.json"
+    bad.write_text(json.dumps([{"id": f"{ie.GV}:0001", "name": "Back Squat", "aliases": ["x"]}]))
+    try:
+        ie.apply_aliases(lib, bad)
+    except AssertionError as e:
+        assert "Back Squat" in str(e)
+    else:
+        raise AssertionError("a mismatched alias target must fail the import")
+
+
+def test_extra_must_not_duplicate_a_dataset_name(tmp_path):
+    lib = [dict(record(ie.GV, "0001", "Pause Squat"), demo=None)]
+    extras = tmp_path / "extras.json"
+    extras.write_text(json.dumps([{
+        "slug": "pause_squat", "name": "Pause Squat", "equipment": "barbell",
+        "primary_muscles": ["quads"], "secondary_muscles": [], "aliases": [], "demo_alias": None,
+        "instructions": ["x"]}]))
+    try:
+        ie.load_extras(lib, extras)
+    except AssertionError:
+        return
+    raise AssertionError("an extra that duplicates a dataset exercise must fail")
+
+
+def test_committed_json_has_curated_names_and_extras():
+    ex = {r["name"]: r for r in DOC["exercises"]}
+    assert "Nordic curl" in ex["Natural Glute Ham Raise"]["aliases"]
+    assert "Bulgarian split squat" in ex["Dumbbell Single Leg Split Squat"]["aliases"]
+    extras = [r for r in DOC["exercises"] if r["source"] == ie.EXTRA]
+    assert len(extras) == len(json.loads(ie.EXTRAS_JSON.read_text()))
+    by_id = {r["id"]: r for r in DOC["exercises"]}
+    for r in extras:
+        if r["demo"]:
+            assert r["demo"]["kind"] == "alias" and by_id[r["demo"]["ref"]]["demo"]["kind"] in ("gif", "frames")

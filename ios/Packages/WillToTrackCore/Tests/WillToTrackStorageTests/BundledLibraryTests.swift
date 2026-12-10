@@ -19,9 +19,33 @@ private let bundledJSON = URL(fileURLWithPath: #filePath)
     #expect(lib.exercises.count > 1000)
     #expect(Set(lib.exercises.map(\.id)).count == lib.exercises.count)
     #expect(lib.exercises.contains { $0.name == "Barbell Zercher Squat" })
-    let gifs = lib.exercises.compactMap(\.demo).filter { $0.kind == "gif" }
+    let gifs = lib.exercises.compactMap(\.demo).filter { $0.kind == .gif }
     #expect(!gifs.isEmpty && gifs.allSatisfy { $0.attribution == "© Gym visual — https://gymvisual.com/" })
     #expect(lib.attributions.map(\.source) == ["hasaneyldrm", "free-exercise-db"])
+}
+
+@Test func bundledAliasDemosPointAtExercisesWithARealDemo() throws {
+    let exercises = try ExerciseLibraryFile.load(from: bundledJSON).exercises.map(\.exercise)
+    let byID = Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
+    let aliased = exercises.filter { $0.demoKind == .alias }
+    #expect(!aliased.isEmpty)
+    for exercise in aliased {
+        let target = try #require(exercise.demoRef.flatMap { byID[$0] }, "\(exercise.name)")
+        #expect([.datasetGIF, .datasetFrames].contains(target.demoKind), "\(exercise.name)")
+    }
+}
+
+@Test func commonGymNamesAreFoundInTheBundledLibrary() throws {
+    let exercises = try ExerciseLibraryFile.load(from: bundledJSON).exercises.map(\.exercise)
+    for (query, expected) in [("nordic", "Natural Glute Ham Raise"),
+                              ("bulgarian split squat", "Dumbbell Single Leg Split Squat"),
+                              ("rdl", "Barbell Romanian Deadlift"),
+                              ("pec deck", "Lever Seated Fly"),
+                              ("copenhagen", "Copenhagen Plank")] {
+        let found = ExerciseFilter(searchText: query).apply(to: exercises).map(\.name)
+        #expect(found.contains(expected), "\(query) -> \(found)")
+    }
+    #expect(exercises.filter { $0.source == "willtotrack" }.count >= 20)
 }
 
 @Test func bundledLibrarySeedsOnceThenIsUpToDate() async throws {

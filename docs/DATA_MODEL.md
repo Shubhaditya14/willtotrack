@@ -19,10 +19,12 @@ are append-only (`v1`, `v2`, …); never edit one that has run on my phone.
 - `exercise` — v1. (id PK [`<source>:<source_id>` | `custom:<UUID>`], name, category, equipment,
   primary_muscles JSON, secondary_muscles JSON, level?, mechanic?, force?, instructions JSON,
   demo_kind [dataset_gif|dataset_frames|alias|user_video|none], demo_files JSON, demo_ref?,
-  thumbnail?, attribution?, source, source_id?, is_custom, user_edited, archived).
+  thumbnail?, attribution?, source, source_id?, is_custom, user_edited, archived) + v2:
+  `aliases` JSON (default `[]`).
   Seeding (on launch, when `exercise_dataset_version` differs from the bundle): insert new rows,
   update changed dataset rows keeping `archived`; never touch `is_custom` or `user_edited` rows;
-  rows dropped from the dataset stay.
+  delete other rows no longer in the bundle (e.g. merged duplicates). From Phase 2.4, rows that
+  workouts reference must be archived instead of deleted.
 
 Planned (later migrations):
 - `routine`, `routine_item` (exercise_id, order, target_sets, rep_range, notes)
@@ -42,6 +44,20 @@ Planned (later migrations):
 Built by `scripts/import_exercises.py` from hasaneyldrm/exercises-dataset (text MIT; media
 © Gym visual) and yuhonas/free-exercise-db (public domain). Duplicates are merged, preferring the
 hasaneyldrm record and filling level/mechanic/force/secondary muscles from free-exercise-db.
+Names are compared ignoring word order, plurals, hyphens, apostrophes and the record's own
+equipment words.
+
+Curated additions [OUR DESIGN], both committed and easy to extend:
+- `scripts/exercise_aliases.json` — common gym names on dataset exercises ("Nordic curl" →
+  Natural Glute Ham Raise, "Bulgarian split squat" → Dumbbell Single Leg Split Squat). Each entry
+  repeats the target name; a mismatch fails the import.
+- `scripts/exercise_extras.json` — common exercises missing from both datasets (source
+  `willtotrack`, e.g. Reverse Nordic Curl, Belt Squat, Copenhagen Plank, Larsen Press).
+  `demo_alias` borrows another exercise's demo when the movement is the same (Pause Squat → Barbell
+  Full Squat); otherwise no demo until I record one.
+
+Search matches every word against the name or an alias plus the equipment name, ignoring case,
+accents, hyphens and apostrophes, and expands `db`/`bb`/`kb`.
 
 - `ios/WillToTrack/Resources/exercises.json` — committed. Top level: `dataset_version` (hash of
   the exercise list; reseed when it changes), `muscles`, `attributions` (licence text + Gym visual
@@ -49,7 +65,8 @@ hasaneyldrm record and filling level/mechanic/force/secondary muscles from free-
 - Each exercise: `id` (`<source>:<source_id>`, stable), `source`, `source_id`, `merged_from`
   [{source, source_id}], `name`, `category`, `equipment`, `primary_muscles`,
   `secondary_muscles`, `level`, `mechanic`, `force` (null when unknown), `instructions` [steps],
-  `demo` {kind: `gif`|`frames`, files, thumbnail, attribution} or null.
+  `aliases` [names], `demo` {kind: `gif`|`frames`|`alias`, files, ref (alias target id),
+  thumbnail, attribution} or null.
 - Media → `ios/WillToTrack/ExerciseMedia/` — **gitignored** (Gym visual media isn't licensed for
   redistribution; the repo is public). Xcode bundles it flat at the app bundle root, so files are
   looked up by name: `gv_<id>.gif` + `gv_<id>_thumb.jpg` (180×180, never resized),

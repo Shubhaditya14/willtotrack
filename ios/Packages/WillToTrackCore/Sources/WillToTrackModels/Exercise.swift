@@ -6,6 +6,8 @@ public struct Exercise: Codable, Hashable, Identifiable, Sendable {
     /// `<source>:<source_id>` for dataset rows (stable across reseeds), `custom:<UUID>` for mine.
     public var id: String
     public var name: String
+    /// Other common names ("Nordic curl"); search matches these too.
+    public var aliases: [String]
     public var category: ExerciseCategory
     public var equipment: Equipment
     public var primaryMuscles: [Muscle]
@@ -31,7 +33,8 @@ public struct Exercise: Codable, Hashable, Identifiable, Sendable {
     public var archived: Bool
 
     public init(
-        id: String, name: String, category: ExerciseCategory = .strength, equipment: Equipment,
+        id: String, name: String, aliases: [String] = [], category: ExerciseCategory = .strength,
+        equipment: Equipment,
         primaryMuscles: [Muscle], secondaryMuscles: [Muscle] = [], level: String? = nil,
         mechanic: String? = nil, force: String? = nil, instructions: [String] = [],
         demoKind: DemoKind = .none, demoFiles: [String] = [], demoRef: String? = nil,
@@ -41,6 +44,7 @@ public struct Exercise: Codable, Hashable, Identifiable, Sendable {
     ) {
         self.id = id
         self.name = name
+        self.aliases = aliases
         self.category = category
         self.equipment = equipment
         self.primaryMuscles = primaryMuscles
@@ -62,7 +66,7 @@ public struct Exercise: Codable, Hashable, Identifiable, Sendable {
     }
 
     public enum CodingKeys: String, CodingKey {
-        case id, name, category, equipment, level, mechanic, force, instructions, thumbnail
+        case id, name, aliases, category, equipment, level, mechanic, force, instructions, thumbnail
         case attribution, source, archived
         case primaryMuscles = "primary_muscles"
         case secondaryMuscles = "secondary_muscles"

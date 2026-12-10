@@ -13,7 +13,7 @@ struct ExerciseLibraryView: View {
         NavigationStack {
             List(shown) { exercise in
                 NavigationLink(value: exercise) {
-                    ExerciseRow(exercise: exercise)
+                    ExerciseRow(exercise: exercise, matchedAlias: filter.matchedAlias(exercise))
                 }
             }
             .listStyle(.plain)
@@ -102,12 +102,19 @@ struct ExerciseLibraryView: View {
 
 struct ExerciseRow: View {
     let exercise: Exercise
+    /// The alias the search matched, e.g. "Nordic curl" for Natural Glute Ham Raise.
+    var matchedAlias: String?
 
     var body: some View {
         HStack(spacing: 12) {
             ExerciseThumbnail(file: exercise.thumbnail)
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name)
+                if let matchedAlias {
+                    Text("Also called \(matchedAlias)")
+                        .font(.caption)
+                        .foregroundStyle(.tint)
+                }
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)

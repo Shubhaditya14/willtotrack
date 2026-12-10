@@ -67,3 +67,9 @@ Format: date — decision — why. Append, don't rewrite.
   [OUR DESIGN]; unmappable terms (hip flexors, ankles, feet, shins) are dropped and printed.
 - 2026-12-10 — Phase 1B's GRDB database work moves into Phase 2.2 (seeding needs it); the HealthKit
   Today screen waits until after Phase 2.
+- 2026-12-10 — Common gym names the datasets lack are handled with curated data [OUR DESIGN]:
+  aliases on existing exercises (Nordic curl, Bulgarian split squat, RDL, pec deck…) and ~20
+  "willtotrack" extras for truly missing lifts (reverse Nordic, belt squat, Copenhagen plank…);
+  same-movement variants borrow a dataset demo via `demo_alias`.
+- 2026-12-10 — Reseeding deletes dataset rows that left the library (merged duplicates) unless
+  custom or edited; once workouts reference exercises (Phase 2.4) those rows are archived instead.

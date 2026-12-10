@@ -85,7 +85,7 @@ public enum DemoKind: String, Codable, Hashable, Sendable {
     case datasetGIF = "dataset_gif"
     /// Two-photo flipbook from free-exercise-db (`demo_files` = [jpg, jpg]).
     case datasetFrames = "dataset_frames"
-    /// Reuses another exercise's demo (`demo_ref` = that exercise's id). Phase 2.3.
+    /// Reuses another exercise's demo (`demo_ref` = that exercise's id).
     case alias
     /// My own short video in the App Group (`demo_ref` = relative path). Phase 2.3.
     case userVideo = "user_video"

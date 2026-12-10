@@ -8,7 +8,7 @@ private func entry(_ id: String, _ name: String, muscle: Muscle = .quads) -> Exe
     .init(id: "hasaneyldrm:\(id)", source: "hasaneyldrm", sourceID: id, name: name,
           category: .strength, equipment: .barbell, primaryMuscles: [muscle],
           secondaryMuscles: [], instructions: ["Step 1"],
-          demo: .init(kind: "gif", files: ["gv_\(id).gif"], thumbnail: "gv_\(id)_thumb.jpg",
+          demo: .init(kind: .gif, files: ["gv_\(id).gif"], thumbnail: "gv_\(id)_thumb.jpg",
                       attribution: "© Gym visual — https://gymvisual.com/"))
 }
 
@@ -98,11 +98,47 @@ private let custom = Exercise(id: "custom:1", name: "Zercher RDL", equipment: .b
     #expect(squat.archived && squat.name == "Back Squat")
 }
 
-@Test func exercisesRemovedFromTheDatasetStay() async throws {
+@Test func exercisesRemovedFromTheLibraryAreDeletedUnlessMine() async throws {
     let db = try AppDatabase.inMemory()
-    _ = try await seed(db, library("v1", [entry("0001", "Squat"), entry("0002", "Deadlift")]))
-    _ = try await seed(db, library("v2", [entry("0001", "Squat")]))
-    #expect(try await fetch(db, "0002") != nil)
+    _ = try await seed(db, library("v1", [entry("0001", "Squat"), entry("0002", "Deadlift"),
+                                          entry("0003", "Lunge")]))
+    try await db.writer.write { db in
+        try custom.insert(db)
+        try db.execute(sql: "UPDATE exercise SET user_edited = 1 WHERE id = 'hasaneyldrm:0003'")
+    }
+    let result = try await seed(db, library("v2", [entry("0001", "Squat")]))
+    #expect(result == SeedResult(removed: 1, keptUserEdits: 0))
+    #expect(try await fetch(db, "0002") == nil)
+    #expect(try await fetch(db, "0003") != nil)      // I edited it
+    #expect(try await db.exercise(id: "custom:1") != nil)
+}
+
+@Test func v2MigrationAddsEmptyAliasesToAnExistingV1Database() async throws {
+    // My phone already ran v1; v2 must upgrade it in place.
+    let queue = try DatabaseQueue()
+    try AppDatabase.migrator.migrate(queue, upTo: "v1")
+    try await queue.write { db in
+        try db.execute(sql: """
+            INSERT INTO exercise (id, name, category, equipment, primary_muscles, secondary_muscles,
+                                  instructions, demo_kind, demo_files, source)
+            VALUES ('custom:1', 'Zercher RDL', 'strength', 'barbell', '["hamstrings"]', '[]', '[]',
+                    'none', '[]', 'custom')
+            """)
+    }
+    let db = try AppDatabase(queue)
+    #expect(try await db.exercise(id: "custom:1")?.aliases == [])
+}
+
+@Test func aliasesAndAliasDemosAreSeeded() async throws {
+    let db = try AppDatabase.inMemory()
+    var nordic = entry("0001", "Natural Glute Ham Raise", muscle: .hamstrings)
+    nordic.aliases = ["Nordic curl"]
+    var pause = entry("0002", "Pause Squat")
+    pause.demo = .init(kind: .alias, files: [], ref: "hasaneyldrm:0043", thumbnail: "gv_0043_thumb.jpg")
+    _ = try await seed(db, library("v1", [nordic, pause]))
+    #expect(try await fetch(db, "0001")?.aliases == ["Nordic curl"])
+    let seeded = try #require(try await fetch(db, "0002"))
+    #expect(seeded.demoKind == .alias && seeded.demoRef == "hasaneyldrm:0043" && seeded.demoFiles.isEmpty)
 }
 
 @Test func seedingWhileSuspendedRollsBackAndSucceedsAfterResume() async throws {
