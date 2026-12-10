@@ -45,6 +45,13 @@ public struct AppDatabase: Sendable {
         NotificationCenter.default.post(name: Database.resumeNotification, object: nil)
     }
 
+    /// True for the errors a suspended database throws ("Database is suspended", "interrupted").
+    /// The interrupted transaction was rolled back; retry after `resume()`.
+    public static func isSuspensionError(_ error: any Error) -> Bool {
+        guard let error = error as? DatabaseError else { return false }
+        return error.resultCode == .SQLITE_INTERRUPT || error.resultCode == .SQLITE_ABORT
+    }
+
     // MARK: Migrations — append only. Never edit a migration that has run on my phone.
 
     static var migrator: DatabaseMigrator {

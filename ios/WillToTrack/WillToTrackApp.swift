@@ -33,9 +33,12 @@ struct WillToTrackApp: App {
         .onChange(of: scenePhase) { _, phase in
             // Release SQLite locks in the shared container before iOS suspends the app.
             switch phase {
-            case .background: AppDatabase.suspend()
-            case .active: AppDatabase.resume()
-            default: break
+            case .background:
+                AppDatabase.suspend()
+            case .active:
+                if case .success(let app) = startup { app.sceneBecameActive() } else { AppDatabase.resume() }
+            default:
+                break
             }
         }
     }

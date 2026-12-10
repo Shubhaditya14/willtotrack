@@ -13,13 +13,27 @@ final class AppModel {
 
     let database: AppDatabase
     private(set) var seedStatus = SeedStatus.idle
+    /// Bumped each time the app returns to the foreground; views restart database observations.
+    private(set) var activations = 0
 
     init(database: AppDatabase) {
         self.database = database
     }
 
+    /// Scene became active: resume the database and finish any seeding that was interrupted.
+    func sceneBecameActive() {
+        AppDatabase.resume()
+        activations += 1
+        Task { await seedIfNeeded() }
+    }
+
     /// Seeds the exercise table from the bundled exercises.json when its version changed.
+    /// Safe to call repeatedly: does nothing while seeding or once done.
     func seedIfNeeded() async {
+        switch seedStatus {
+        case .seeding, .done: return
+        case .idle, .failed: break
+        }
         guard let url = Bundle.main.url(forResource: "exercises", withExtension: "json") else {
             seedStatus = .failed("exercises.json is missing from the app bundle.")
             return
@@ -27,6 +41,8 @@ final class AppModel {
         seedStatus = .seeding
         do {
             seedStatus = .done(try await database.seedExercisesIfNeeded(from: url))
+        } catch where AppDatabase.isSuspensionError(error) {
+            seedStatus = .idle  // app went to the background mid-seed; retried on next activation
         } catch {
             seedStatus = .failed(String(describing: error))
         }

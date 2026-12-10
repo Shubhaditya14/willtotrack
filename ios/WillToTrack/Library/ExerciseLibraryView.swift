@@ -28,9 +28,13 @@ struct ExerciseLibraryView: View {
                 ToolbarItem(placement: .topBarTrailing) { filterMenu }
             }
         }
-        .task {
+        .task(id: app.activations) {
+            // Restarted on every return to the foreground, in case suspension cut it off.
+            loadError = nil
             do {
                 for try await all in app.database.observeExercises() { exercises = all }
+            } catch where AppDatabase.isSuspensionError(error) {
+                // Resumes on the next activation.
             } catch {
                 loadError = String(describing: error)
             }

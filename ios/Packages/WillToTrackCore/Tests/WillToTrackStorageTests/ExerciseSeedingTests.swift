@@ -105,6 +105,25 @@ private let custom = Exercise(id: "custom:1", name: "Zercher RDL", equipment: .b
     #expect(try await fetch(db, "0002") != nil)
 }
 
+@Test func seedingWhileSuspendedRollsBackAndSucceedsAfterResume() async throws {
+    // Like the app: an on-disk DatabasePool (in-memory databases ignore suspension).
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var config = Configuration()
+    config.observesSuspensionNotifications = true
+    let db = try AppDatabase(DatabasePool(
+        path: folder.appending(path: "test.sqlite").path(percentEncoded: false), configuration: config))
+    let lib = library("v1", [entry("0001", "Squat"), entry("0002", "Deadlift")])
+
+    AppDatabase.suspend()
+    await #expect { try await seed(db, lib) } throws: { AppDatabase.isSuspensionError($0) }
+    AppDatabase.resume()
+    #expect(try await db.exerciseCount() == 0)
+    #expect(try await db.seededDatasetVersion() == nil)
+    #expect(try await seed(db, lib) == SeedResult(inserted: 2))
+}
+
 @Test func observationEmitsAfterSeeding() async throws {
     let db = try AppDatabase.inMemory()
     var iterator = db.observeExercises().makeAsyncIterator()
