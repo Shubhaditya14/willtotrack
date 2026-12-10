@@ -178,6 +178,14 @@ weak for individuals, especially with an age-predicted HRmax).
   56(2):481–505 (preprint SportRxiv 2024) — verified; "fractional" was the best-supported method.
   "Volume landmarks" (MEV/MAV/MRV) are a Renaissance Periodization coaching framework, not
   peer-reviewed — don't present them as science. OPEN: define "hard set" (e.g. working set, RIR ≤ 4).
+  **Implemented (Swift, `WillToTrackAlgorithms/MuscleVolume`, 2026-12-10)** for the muscle map: a
+  set counts if ticked and not a warm-up (no RIR filter yet — the OPEN item above); primary muscles
+  +1, secondary +0.5. Radar chart roll-up `[OUR DESIGN]`: the 20 muscles group into 10 spokes
+  (Chest; Shoulders = 3 delts; Triceps; Biceps = biceps + forearms; Back = lats, upper back, traps,
+  lower back, neck; Core = abs + obliques; Glutes = glutes + abductors; Hamstrings; Quads = quads +
+  adductors; Calves); a set counts once per spoke (1 if any primary muscle is in it, else 0.5).
+  Week = Monday–Sunday local. Swift-only for now: it counts app-logged sets (nothing in the Health
+  export to prototype on); port to Python with fixtures if it becomes an input to another metric.
 - Progression hint `[OUR DESIGN]` `[DRAFT]`: double progression (rep range → add load) using RPE/RIR.
 
 ## 10. Journal insights  `[OUR DESIGN, standard stats]`

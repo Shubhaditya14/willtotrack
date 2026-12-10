@@ -28,6 +28,8 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
   exercises with sets × rep range or hold, rest override, notes), duplicate, delete, reorder.
   Tap → preview → Start routine loads every exercise and set. After a workout: Save as routine /
   Update routine.
+- **Muscle map** (radar chart of sets per muscle group, ALGORITHMS.md §9): on every workout summary
+  and past workout, and a "This week" card on the Strength tab with all 20 muscles and past weeks.
 - Workout logging: sets × reps × weight, RPE/RIR, set type (warmup/working/drop/failure), notes.
 - Precise set **start/end timestamps** (needed for per-set HR metrics).
 - Auto rest timer, routines/templates pre-filled from last session.

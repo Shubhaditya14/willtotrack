@@ -402,3 +402,28 @@ extension AppDatabase {
         }
     }
 }
+
+// MARK: - Muscle map
+
+extension AppDatabase {
+    /// Completed non-warm-up sets that ended in [start, end), with their exercise's muscles.
+    /// Re-emits whenever sets change (e.g. ticking a set during a workout updates "This week").
+    public func observeCountedMuscleSets(from start: Date, to end: Date)
+        -> some AsyncSequence<[MuscleSetSample], any Error> {
+        ValueObservation
+            .tracking { db in
+                let decoder = JSONDecoder()
+                return try Row.fetchAll(db, sql: """
+                    SELECT e.primary_muscles, e.secondary_muscles FROM set_log l
+                    JOIN exercise e ON e.id = l.exercise_id
+                    WHERE l.ended_at >= ? AND l.ended_at < ? AND l.set_type != 'warmup'
+                    """, arguments: [start, end]).map { row in
+                    MuscleSetSample(
+                        primary: try decoder.decode([Muscle].self, from: Data((row["primary_muscles"] as String).utf8)),
+                        secondary: try decoder.decode([Muscle].self, from: Data((row["secondary_muscles"] as String).utf8)))
+                }
+            }
+            .removeDuplicates()
+            .values(in: writer)
+    }
+}

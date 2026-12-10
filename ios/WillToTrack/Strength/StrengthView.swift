@@ -73,6 +73,9 @@ struct StrengthView: View {
                         if routines.count > 1 { EditButton().font(.caption) }
                     }
                 }
+                Section("This week") {
+                    WeeklyMuscleCard()
+                }
                 Section("Recent workouts") {
                     if recent.isEmpty {
                         Text("Finished workouts show up here.")
@@ -208,6 +211,7 @@ struct SessionDetailView: View {
                         }
                     }
                 }
+                WorkoutMuscleSection(workout: workout)
                 ForEach(workout.entries) { entry in
                     Section(entry.exercise.name) {
                         let numbers = WorkoutFormat.setNumbers(entry.sets)

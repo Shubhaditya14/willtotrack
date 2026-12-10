@@ -251,3 +251,21 @@ private func recentID(_ db: AppDatabase) async throws -> String {
     var iterator = db.observeRecentSessions().makeAsyncIterator()
     return try #require(try await iterator.next()?.first?.id)
 }
+
+@Test func countedMuscleSetsSkipWarmupsAndUntickedSetsAndRespectTheWeek() async throws {
+    let db = try await database()
+    try await logPastSquats(db)          // warm-up + 3 working ticked (+ 1 unticked, dropped)
+    var iterator = db.observeCountedMuscleSets(from: t0, to: t0.addingTimeInterval(7 * 86_400))
+        .makeAsyncIterator()
+    let week = try #require(try await iterator.next())
+    #expect(week.count == 3)
+    #expect(week.allSatisfy { $0.primary == [.quads] && $0.secondary == [.glutes] })
+    var later = db.observeCountedMuscleSets(from: t0.addingTimeInterval(86_400),
+                                            to: t0.addingTimeInterval(8 * 86_400)).makeAsyncIterator()
+    #expect(try await later.next()?.isEmpty == true)
+
+    let past = try #require(try await db.workout(sessionID: try await recentID(db)))
+    #expect(past.countedMuscleSets.count == 3)
+    #expect(MuscleGroup.of(.lats) == .back && MuscleGroup.of(.adductors) == .quads)
+    #expect(Set(MuscleGroup.allCases.flatMap(\.muscles)) == Set(Muscle.allCases))
+}

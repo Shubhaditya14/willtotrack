@@ -100,3 +100,6 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-10 — Routines store targets (sets, rep range or hold, rest, notes); starting one copies
   targets into the workout and pre-fills values from last time, so a routine never goes stale
   on weights. "Update routine" keeps my rep ranges and drops exercises I skipped.
+- 2026-12-10 — Muscle map = radar chart of weekly / per-workout sets per muscle group using the §9
+  fractional rule (primary 1, secondary 0.5; ticked non-warm-up sets). 10 spokes rolled up from the
+  20 muscles, each set counted once per spoke; full 20-muscle bars underneath.

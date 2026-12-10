@@ -397,6 +397,7 @@ struct WorkoutSummaryView: View {
                 LabeledContent("Exercises", value: "\(finished.summary.exerciseCount)")
             }
             if let detail {
+                WorkoutMuscleSection(workout: detail)
                 Section("Exercises") {
                     ForEach(detail.entries) { entry in
                         VStack(alignment: .leading, spacing: 2) {
