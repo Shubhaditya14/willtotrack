@@ -12,9 +12,19 @@ numberOfAlcoholicBeverages, mindfulSession, workouts (+ HR series, routes).
 Strength workouts we log on phone (if no Apple Workout covered it), mindful minutes (optional).
 
 ## SQLite (GRDB) — App Group container
-- `exercise` (id, name, equipment, primary_muscles JSON, secondary_muscles JSON, source,
-  source_id, demo_kind [dataset_gif|dataset_frames|alias|user_video|none], demo_ref, is_custom,
-  archived) — final columns set in Phase 2.2 with migration v1
+File: `<App Group container>/Database/willtotrack.sqlite` (GRDB `DatabasePool`, WAL). Migrations
+are append-only (`v1`, `v2`, …); never edit one that has run on my phone.
+
+- `app_meta` (key PK, value) — v1. Keys: `exercise_dataset_version`.
+- `exercise` — v1. (id PK [`<source>:<source_id>` | `custom:<UUID>`], name, category, equipment,
+  primary_muscles JSON, secondary_muscles JSON, level?, mechanic?, force?, instructions JSON,
+  demo_kind [dataset_gif|dataset_frames|alias|user_video|none], demo_files JSON, demo_ref?,
+  thumbnail?, attribution?, source, source_id?, is_custom, user_edited, archived).
+  Seeding (on launch, when `exercise_dataset_version` differs from the bundle): insert new rows,
+  update changed dataset rows keeping `archived`; never touch `is_custom` or `user_edited` rows;
+  rows dropped from the dataset stay.
+
+Planned (later migrations):
 - `routine`, `routine_item` (exercise_id, order, target_sets, rep_range, notes)
 - `workout_session` (id, started_at, ended_at, routine_id?, session_rpe, hk_workout_uuid?, notes)
 - `set_log` (id, session_id, exercise_id, order, set_type, reps, weight_kg, rpe, rir,

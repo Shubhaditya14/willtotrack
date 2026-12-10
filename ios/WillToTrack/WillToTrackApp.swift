@@ -6,12 +6,37 @@
 //
 
 import SwiftUI
+import WillToTrackStorage
 
 @main
 struct WillToTrackApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+    private let startup: Result<AppModel, any Error>
+
+    init() {
+        startup = Result { AppModel(database: try AppDatabase.openShared()) }
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            switch startup {
+            case .success(let app):
+                RootView()
+                    .environment(app)
+                    .task { await app.seedIfNeeded() }
+            case .failure(let error):
+                ContentUnavailableView(
+                    "Can't open the database", systemImage: "externaldrive.badge.exclamationmark",
+                    description: Text(String(describing: error)))
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Release SQLite locks in the shared container before iOS suspends the app.
+            switch phase {
+            case .background: AppDatabase.suspend()
+            case .active: AppDatabase.resume()
+            default: break
+            }
         }
     }
 }

@@ -1,0 +1,114 @@
+import Foundation
+import GRDB
+import Testing
+@testable import WillToTrackModels
+@testable import WillToTrackStorage
+
+private func entry(_ id: String, _ name: String, muscle: Muscle = .quads) -> ExerciseLibraryFile.Entry {
+    .init(id: "hasaneyldrm:\(id)", source: "hasaneyldrm", sourceID: id, name: name,
+          category: .strength, equipment: .barbell, primaryMuscles: [muscle],
+          secondaryMuscles: [], instructions: ["Step 1"],
+          demo: .init(kind: "gif", files: ["gv_\(id).gif"], thumbnail: "gv_\(id)_thumb.jpg",
+                      attribution: "© Gym visual — https://gymvisual.com/"))
+}
+
+private func library(_ version: String, _ entries: [ExerciseLibraryFile.Entry]) -> ExerciseLibraryFile {
+    .init(datasetVersion: version, muscles: Muscle.allCases, attributions: [], exercises: entries)
+}
+
+private func seed(_ db: AppDatabase, _ lib: ExerciseLibraryFile) async throws -> SeedResult {
+    try await db.writer.write { try db.seedExercises(lib, $0) }
+}
+
+private func fetch(_ db: AppDatabase, _ id: String) async throws -> Exercise? {
+    try await db.exercise(id: "hasaneyldrm:\(id)")
+}
+
+private let custom = Exercise(id: "custom:1", name: "Zercher RDL", equipment: .barbell,
+                              primaryMuscles: [.hamstrings], source: "custom", isCustom: true)
+
+@Test func migrationCreatesTables() async throws {
+    let db = try AppDatabase.inMemory()
+    let tables = try await db.writer.read { db in
+        try ["exercise", "app_meta"].filter { try db.tableExists($0) }
+    }
+    #expect(tables == ["exercise", "app_meta"])
+}
+
+@Test func firstSeedInsertsEverythingAndRecordsVersion() async throws {
+    let db = try AppDatabase.inMemory()
+    let result = try await seed(db, library("v1", [entry("0001", "Squat"), entry("0002", "Deadlift")]))
+    #expect(result == SeedResult(inserted: 2))
+    #expect(try await db.exerciseCount() == 2)
+    #expect(try await db.seededDatasetVersion() == "v1")
+    let squat = try #require(try await fetch(db, "0001"))
+    #expect(squat.demoKind == .datasetGIF && squat.demoFiles == ["gv_0001.gif"])
+    #expect(squat.attribution == "© Gym visual — https://gymvisual.com/")
+}
+
+@Test func seedingTheSameVersionTwiceIsANoOp() async throws {
+    let db = try AppDatabase.inMemory()
+    let lib = library("v1", [entry("0001", "Squat")])
+    _ = try await seed(db, lib)
+    #expect(try await seed(db, lib) == SeedResult(upToDate: true))
+    #expect(try await db.exerciseCount() == 1)
+}
+
+@Test func newVersionWithIdenticalContentWritesNothing() async throws {
+    let db = try AppDatabase.inMemory()
+    _ = try await seed(db, library("v1", [entry("0001", "Squat")]))
+    #expect(try await seed(db, library("v2", [entry("0001", "Squat")])) == SeedResult())
+    #expect(try await db.seededDatasetVersion() == "v2")
+}
+
+@Test func newVersionUpdatesChangedRowsAndInsertsNewOnes() async throws {
+    let db = try AppDatabase.inMemory()
+    _ = try await seed(db, library("v1", [entry("0001", "Squat")]))
+    let result = try await seed(db, library("v2", [entry("0001", "Back Squat"), entry("0002", "Deadlift")]))
+    #expect(result == SeedResult(inserted: 1, updated: 1))
+    #expect(try await fetch(db, "0001")?.name == "Back Squat")
+}
+
+@Test func reseedNeverTouchesCustomOrEditedRows() async throws {
+    let db = try AppDatabase.inMemory()
+    _ = try await seed(db, library("v1", [entry("0001", "Squat")]))
+    try await db.writer.write { db in
+        try custom.insert(db)
+        var mine = try #require(try Exercise.fetchOne(db, key: "hasaneyldrm:0001"))
+        mine.name = "My Squat"
+        mine.primaryMuscles = [.glutes]
+        mine.userEdited = true
+        try mine.update(db)
+    }
+    let result = try await seed(db, library("v2", [entry("0001", "Back Squat")]))
+    #expect(result == SeedResult(keptUserEdits: 1))
+    #expect(try await fetch(db, "0001")?.name == "My Squat")
+    #expect(try await fetch(db, "0001")?.primaryMuscles == [.glutes])
+    #expect(try await db.exercise(id: "custom:1") == custom)
+}
+
+@Test func reseedKeepsMyArchivedChoice() async throws {
+    let db = try AppDatabase.inMemory()
+    _ = try await seed(db, library("v1", [entry("0001", "Squat")]))
+    try await db.writer.write { db in
+        try db.execute(sql: "UPDATE exercise SET archived = 1")
+    }
+    _ = try await seed(db, library("v2", [entry("0001", "Back Squat")]))
+    let squat = try #require(try await fetch(db, "0001"))
+    #expect(squat.archived && squat.name == "Back Squat")
+}
+
+@Test func exercisesRemovedFromTheDatasetStay() async throws {
+    let db = try AppDatabase.inMemory()
+    _ = try await seed(db, library("v1", [entry("0001", "Squat"), entry("0002", "Deadlift")]))
+    _ = try await seed(db, library("v2", [entry("0001", "Squat")]))
+    #expect(try await fetch(db, "0002") != nil)
+}
+
+@Test func observationEmitsAfterSeeding() async throws {
+    let db = try AppDatabase.inMemory()
+    var iterator = db.observeExercises().makeAsyncIterator()
+    #expect(try await iterator.next()?.isEmpty == true)
+    _ = try await seed(db, library("v1", [entry("0002", "b Deadlift"), entry("0001", "A Squat")]))
+    #expect(try await iterator.next()?.map(\.name) == ["A Squat", "b Deadlift"])
+}
