@@ -31,6 +31,10 @@ extension AppDatabase {
         }
     }
 
+    public func workoutLoad(id: String) async throws -> WorkoutLoad? {
+        try await writer.read { db in try WorkoutLoad.fetchOne(db, key: id) }
+    }
+
     public func workoutLoads(date: String) async throws -> [WorkoutLoad] {
         try await writer.read { db in
             try WorkoutLoad.filter(Column("date") == date).order(Column("start")).fetchAll(db)

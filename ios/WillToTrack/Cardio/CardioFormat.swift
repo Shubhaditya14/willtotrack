@@ -1,7 +1,7 @@
 import Foundation
 import WillToTrackModels
 
-enum CardioFormat {
+nonisolated enum CardioFormat {
     /// "4:00", "1:05:00".
     static func duration(_ seconds: Double) -> String {
         let s = Int(seconds.rounded())

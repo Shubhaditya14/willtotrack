@@ -103,10 +103,11 @@ ios/
 ## Current phase
 
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
-**Phase 5 built 2026-12-10: Swift algorithms + DailyMetricsPipeline (365-day backfill) + Today dials
-(recovery draft, strain 0–100, sleep %) + widget snapshot. Awaiting a device check. Phases 3, 4, 6
-built. Still open: Phase 2 steps E (PRs, trophies) and F (history editing, exercise charts);
-HealthKit background delivery (optional GUI step); recovery §4 OPEN fixes.**
+**Phase 7 built 2026-12-11: Cardio tab — zones, plan builder + presets, WorkoutKit preview/send/
+schedule, post-workout analysis (§11). Needs a real Watch interval run to validate. Phases 3–6
+built (5 awaiting a device check). Still open: Phase 2 steps E (PRs, trophies) and F (history
+editing, exercise charts); HealthKit background delivery (optional GUI step); recovery §4 OPEN
+fixes. Next: Phase 8 (widgets + complications).**
 Phase 0 done 2026-12-10. Phase 2 before 1B, reconciled with additive migrations (v3+). Strength
 done: library + aliases/extras, custom exercises (name based on another), workout logger with rest
 timer, routines, muscle map. Export: Settings ▸ Export data (registry in

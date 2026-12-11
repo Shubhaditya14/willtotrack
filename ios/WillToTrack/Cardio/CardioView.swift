@@ -107,8 +107,3 @@ struct ZonesSummary: View {
         }
     }
 }
-
-/// Placeholder until the analysis step (7d) fills it in.
-struct RecentCardioSection: View {
-    var body: some View { EmptyView() }
-}

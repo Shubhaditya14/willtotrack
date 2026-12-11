@@ -129,3 +129,15 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-10 — Today redesign: three dials + rule-based status line + trend cards + Explain sheets;
   history recomputed on foreground (no HealthKit background delivery yet — needs a capability
   checkbox and may not be allowed on a free Personal Team).
+- 2026-12-11 — Phase 7 cardio: a fifth tab (Cardio). Zones = Karvonen %HRR with decile edges
+  [OUR DESIGN], overridable. Targets go to the Watch as bpm `HeartRateRangeAlert`s (frozen when
+  sent), not Apple's zone numbers, so the Watch alerts on my zones. Presets cite Helgerud 2007 and
+  Daniels. Template id = WorkoutKit plan id, so `HKWorkout.workoutPlan` links a finished workout back.
+- 2026-12-11 — Interval boundaries are rebuilt from the plan's goals + pause events: the Watch's
+  segment events in my export are km splits, not steps. Revisit after the first real custom
+  workout (if HealthKit records per-step activities, use them instead).
+- 2026-12-11 — Double counting: strain counts each Apple workout once by UUID; the cardio analysis
+  is display-only. Added an overlap rule (two apps, one session → counted once) as a safeguard;
+  my export has 0 overlapping workouts today.
+- 2026-12-11 — New HealthKit read types (distance walking/running, cycling, rowing) for splits →
+  the app asks for Health permission once more.

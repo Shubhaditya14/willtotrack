@@ -7,9 +7,9 @@ import WorkoutKit
 
 /// My zones right now (ALGORITHMS.md §11): override if set, else Karvonen from HRmax/HRrest.
 nonisolated enum CardioZones {
-    static func current(database: AppDatabase, health: any HealthDataSource) async -> HeartRateZones? {
-        let hrMax = try? await HeartRateProfile.hrMax(database: database, health: health, at: Date())?.value
-        let hrRest = try? await health.restingHeartRateMedian(days: 7, endingAt: Date())
+    static func current(database: AppDatabase, health: any HealthDataSource, at date: Date = Date()) async -> HeartRateZones? {
+        let hrMax = try? await HeartRateProfile.hrMax(database: database, health: health, at: date)?.value
+        let hrRest = try? await health.restingHeartRateMedian(days: 7, endingAt: date)
         if let custom = try? await database.zoneOverride() {
             // Without a known HRmax, zone 5 is open-ended above its lower edge.
             return HeartRateZones(lowerBPM: custom, hrMax: max(hrMax ?? 220, custom[4]), hrRest: hrRest ?? nil,

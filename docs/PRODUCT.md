@@ -6,7 +6,7 @@ every byte exportable.
 
 ## Navigation
 
-Tabs: **Today · Strength · Settings**. The exercise library is not a tab: it opens from
+Tabs: **Today · Strength · Cardio · Journal · Settings**. The exercise library is not a tab: it opens from
 Strength ▸ Exercises (browse, create custom exercises) and from the "Add exercise" picker inside a
 workout or routine. A "Resume workout" banner shows on every tab while a workout is in progress.
 
@@ -56,6 +56,14 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Builder for structured workouts (warmup, intervals, zone targets, cooldown).
 - Send to Apple Workout app via **WorkoutKit**.
 - Post-workout: time in zones, TRIMP, pace/splits, HR recovery.
+- **Built 2026-12-11 (Cardio tab):** zones card (Karvonen, or my override in Settings ▸ Heart rate
+  zones); my plans + presets (Zone 2 40 min, Norwegian 4×4, 6 × 1 km, tempo 20); builder with
+  activity (only those Apple accepts), indoor/outdoor, warm-up, repeating work/recovery blocks
+  (time / distance / open; zone, bpm, % HRmax or pace target), cool-down, live Apple checks; plan
+  screen with Apple's preview sheet (send to Watch) and scheduling. "Recent cardio" lists the last
+  30 days of Apple Health cardio workouts, analysed in the background: moving time, distance, pace,
+  avg/max HR, time in zones, Banister + Edwards TRIMP, HRR60, per-interval target hit, km splits,
+  and how much it added to daily strain (once).
 
 ### 5. Recovery / strain / sleep / trends
 - Daily strain = Banister TRIMP of all workouts (non-workout activity excluded for now).

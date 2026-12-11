@@ -162,6 +162,46 @@ public struct HealthWorkoutSummary: Equatable, Sendable {
     }
 }
 
+/// Everything the cardio analysis needs about one Apple Health workout (ALGORITHMS.md §11).
+public struct HealthWorkoutDetail: Sendable {
+    public struct DistanceSample: Equatable, Sendable {
+        public var start: Date
+        public var end: Date
+        public var meters: Double
+        public init(start: Date, end: Date, meters: Double) {
+            self.start = start
+            self.end = end
+            self.meters = meters
+        }
+    }
+
+    public var summary: HealthWorkoutSummary
+    /// Paused periods (pause/resume and auto-pause events).
+    public var pauses: [DateInterval]
+    /// The workout's own distance samples (empty for activities without distance).
+    public var distance: [DistanceSample]
+    public var totalDistanceM: Double?
+    /// The WorkoutKit plan it ran, with targets as bpm/pace; its id and name.
+    public var plan: CardioPlan?
+    public var planID: String?
+    public var planName: String?
+    /// Apple's Cardio Recovery (heartRateRecoveryOneMinute) recorded after the workout.
+    public var appleHRR60: Double?
+
+    public init(summary: HealthWorkoutSummary, pauses: [DateInterval] = [], distance: [DistanceSample] = [],
+                totalDistanceM: Double? = nil, plan: CardioPlan? = nil, planID: String? = nil, planName: String? = nil,
+                appleHRR60: Double? = nil) {
+        self.summary = summary
+        self.pauses = pauses
+        self.distance = distance
+        self.totalDistanceM = totalDistanceM
+        self.plan = plan
+        self.planID = planID
+        self.planName = planName
+        self.appleHRR60 = appleHRR60
+    }
+}
+
 public struct HeartRatePoint: Equatable, Sendable {
     public var date: Date
     public var bpm: Double
@@ -218,6 +258,8 @@ public protocol HealthDataSource: Sendable {
     func profile() async -> HealthProfile
     /// VO2 max estimates since `start` (Today trend card).
     func vo2MaxSamples(from start: Date) async throws -> [HealthSample]
+    /// Pauses, distance samples, plan and Cardio Recovery of one workout (cardio analysis).
+    func workoutDetail(uuid: String) async throws -> HealthWorkoutDetail?
 }
 
 /// Realistic sample values for SwiftUI previews and tests.
@@ -299,6 +341,28 @@ public struct FakeHealthDataSource: HealthDataSource {
 
     public func observedHRMax(days: Int, endingAt date: Date) async throws -> Double? {
         hasData ? 191 : nil
+    }
+
+    /// A 4×4 run: 10 min warm-up, 4 × (4 + 3 min), 5 min cool-down at 3 m/s, one 1-min pause.
+    public func workoutDetail(uuid: String) async throws -> HealthWorkoutDetail? {
+        guard hasData else { return nil }
+        let start = Date().addingTimeInterval(-3 * 3600), end = start.addingTimeInterval(44 * 60)
+        let pause = DateInterval(start: start.addingTimeInterval(1200), duration: 60)
+        let distance = stride(from: 0.0, to: 44 * 60, by: 10).compactMap { t -> HealthWorkoutDetail.DistanceSample? in
+            pause.contains(start.addingTimeInterval(t)) ? nil
+                : .init(start: start.addingTimeInterval(t), end: start.addingTimeInterval(t + 10), meters: 30)
+        }
+        let plan = CardioPlan(activity: .running, location: .outdoor,
+                              warmup: .init(kind: .warmup, goal: .time(seconds: 600)),
+                              blocks: [.init(iterations: 4, steps: [
+                                  .init(kind: .work, goal: .time(seconds: 240), target: .heartRate(low: 171, high: 181)),
+                                  .init(kind: .recovery, goal: .time(seconds: 180)),
+                              ])], cooldown: .init(kind: .cooldown, goal: .open))
+        return HealthWorkoutDetail(
+            summary: HealthWorkoutSummary(uuid: uuid, start: start, end: end, activity: "running", isStrength: false,
+                                          source: "Apple Watch"),
+            pauses: [pause], distance: distance, totalDistanceM: distance.reduce(0) { $0 + $1.meters },
+            plan: plan, planID: nil, planName: "Norwegian 4×4", appleHRR60: 31)
     }
 
     public func vo2MaxSamples(from start: Date) async throws -> [HealthSample] {

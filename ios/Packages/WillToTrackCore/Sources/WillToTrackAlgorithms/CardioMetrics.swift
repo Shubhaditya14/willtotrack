@@ -289,7 +289,7 @@ public enum CardioMetrics {
 
 extension HeartRateMetrics {
     /// Consecutive-sample intervals (seconds, interval HR = mean of endpoints); gaps dropped.
-    static func intervals(timesS: [Double], hr: [Double], maxGapSeconds: Double) -> [(Double, Double)] {
+    public static func intervals(timesS: [Double], hr: [Double], maxGapSeconds: Double) -> [(Double, Double)] {
         precondition(timesS.count == hr.count, "timesS and hr must have the same length")
         var out: [(Double, Double)] = []
         for i in timesS.indices.dropFirst() {

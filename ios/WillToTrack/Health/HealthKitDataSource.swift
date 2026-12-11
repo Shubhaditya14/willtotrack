@@ -2,6 +2,7 @@ import Foundation
 import HealthKit
 import WillToTrackAlgorithms
 import WillToTrackModels
+import WorkoutKit
 
 /// HealthKit-backed `HealthDataSource`. The only file in the project that imports HealthKit;
 /// everything else sees plain `HealthSample` / `SleepNight` values.
@@ -17,6 +18,7 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
             .heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .heartRateRecoveryOneMinute,
             .vo2Max, .walkingHeartRateAverage, .respiratoryRate, .oxygenSaturation, .stepCount,
             .activeEnergyBurned, .bodyMass, .dietaryCaffeine, .dietaryWater,
+            .distanceWalkingRunning, .distanceCycling, .distanceRowing,
             .numberOfAlcoholicBeverages,
         ]
         var types = Set<HKObjectType>(quantities.map { HKQuantityType($0) })
@@ -140,6 +142,67 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
                                      isStrength: strength.contains(workout.workoutActivityType),
                                      source: workout.sourceRevision.source.name)
             }
+    }
+
+    // MARK: Cardio analysis (Phase 7)
+
+    func workoutDetail(uuid: String) async throws -> HealthWorkoutDetail? {
+        guard let id = UUID(uuidString: uuid),
+              let workout = try await HKSampleQueryDescriptor(
+                predicates: [.workout(HKQuery.predicateForObject(with: id))], sortDescriptors: [], limit: 1)
+                .result(for: store).first else { return nil }
+        let strength: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining]
+        let summary = HealthWorkoutSummary(uuid: uuid, start: workout.startDate, end: workout.endDate,
+                                           activity: HealthKitExporter.activityName(workout.workoutActivityType),
+                                           isStrength: strength.contains(workout.workoutActivityType),
+                                           source: workout.sourceRevision.source.name)
+        // Pause → resume pairs (manual and auto-pause).
+        var pauses: [DateInterval] = [], pausedAt: Date?
+        for event in (workout.workoutEvents ?? []).sorted(by: { $0.dateInterval.start < $1.dateInterval.start }) {
+            switch event.type {
+            case .pause, .motionPaused:
+                if pausedAt == nil { pausedAt = event.dateInterval.start }
+            case .resume, .motionResumed:
+                if let p = pausedAt { pauses.append(DateInterval(start: p, end: max(p, event.dateInterval.start))) }
+                pausedAt = nil
+            default:
+                break
+            }
+        }
+        if let p = pausedAt, p < workout.endDate { pauses.append(DateInterval(start: p, end: workout.endDate)) }
+
+        var distance: [HealthWorkoutDetail.DistanceSample] = [], total: Double?
+        if let type = Self.distanceType(workout.workoutActivityType) {
+            distance = try await HKSampleQueryDescriptor(
+                predicates: [.quantitySample(type: type, predicate: HKQuery.predicateForObjects(from: workout))],
+                sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+                .map { .init(start: $0.startDate, end: $0.endDate, meters: $0.quantity.doubleValue(for: .meter())) }
+            total = workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter())
+        }
+
+        var plan: CardioPlan?, planID: String?, planName: String?
+        if let p = try? await workout.workoutPlan {
+            planID = p.id.uuidString
+            if let mapped = CardioWorkoutKit.cardioPlan(from: p) {
+                plan = mapped.plan
+                planName = mapped.name
+            }
+        }
+        let hrr = try await quantities(.heartRateRecoveryOneMinute, .count().unitDivided(by: .minute()),
+                                       HKQuery.predicateForSamples(withStart: workout.endDate.addingTimeInterval(-300),
+                                                                   end: workout.endDate.addingTimeInterval(1800), options: []))
+            .first?.1
+        return HealthWorkoutDetail(summary: summary, pauses: pauses, distance: distance, totalDistanceM: total,
+                                   plan: plan, planID: planID, planName: planName, appleHRR60: hrr)
+    }
+
+    private static func distanceType(_ type: HKWorkoutActivityType) -> HKQuantityType? {
+        switch type {
+        case .running, .walking, .hiking: HKQuantityType(.distanceWalkingRunning)
+        case .cycling: HKQuantityType(.distanceCycling)
+        case .rowing: HKQuantityType(.distanceRowing)
+        default: nil
+        }
     }
 
     func heartRate(from start: Date, to end: Date) async throws -> [HeartRatePoint] {
