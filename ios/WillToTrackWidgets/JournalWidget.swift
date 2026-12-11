@@ -60,7 +60,7 @@ struct ToggleJournalItemIntent: AppIntent {
         let now = Date()
         // Redraw instantly from the file, then make it true in the database.
         if let snapshot = AppDatabase.readWidgetSnapshot() {
-            try? AppDatabase.writeWidgetSnapshot(snapshot.settingToggle(id: itemID, done: done))
+            try? AppDatabase.writeWidgetSnapshot(snapshot.ticking(id: itemID, done: done, now: now))
         }
         let database = try AppDatabase.openShared()
         let day = JournalDay.defaultCheckIn(now: now)

@@ -102,6 +102,13 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Interactive buttons (e.g. "✓ Creatine") via App Intents.
 - Widgets read a JSON snapshot in the App Group. Complications need a (minimal) Watch app that
   receives the snapshot from the iPhone via WatchConnectivity — App Groups don't span devices.
+- **Built 2026-12-11:** iOS "Today" widget (small recovery ring; medium three rings + status + next
+  routine; Lock Screen circular gauge, rectangular, inline) and "Journal buttons" widget (small and
+  Lock Screen rectangular: ✓ Creatine + one item chosen in Edit Widget). Watch: "Recovery"
+  complication (circular gauge, rectangular, inline, corner; shows "Start Push A" in the Smart
+  Stack around my usual gym time) and "Journal buttons" (rectangular / circular). Minimal Watch
+  app: dials, status, today's routine, journal buttons. Stale state: "Updated N h ago" after 3 h,
+  "Yesterday's scores" after midnight.
 
 ### 9. Watch app (later phase)
 - Strength logger on wrist (tap set done → precise timestamps), runs HKWorkoutSession so HR is

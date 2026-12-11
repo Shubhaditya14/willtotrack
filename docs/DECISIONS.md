@@ -152,3 +152,11 @@ Format: date — decision — why. Append, don't rewrite.
   budget; only with our complication on the face). Cost: the Watch shows what the phone last
   computed (the phone computes when I open the app). Watch journal buttons queue locally and the
   Watch app forwards them with `transferUserInfo`.
+- 2026-12-11 — iOS and Watch widget extensions each have their own small view files (the accessory
+  views are near-duplicates). Sharing them would need a new package product added to both
+  extension targets in the Xcode GUI; shared logic (snapshot, timeline plan, queue) lives in
+  WillToTrackModels instead. Revisit if the views grow.
+- 2026-12-11 — Widget journal buttons write to the check-in day (`JournalDay.defaultCheckIn`, same as
+  the reminder's "Log creatine") and toggle (tap again to untick). iPhone: one direct journal write
+  from the widget extension. Watch: queued and forwarded by the Watch app (it runs when the iPhone
+  sends a snapshot, when I open it, or on a ~30-min background refresh).

@@ -171,6 +171,19 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     // MARK: Optimistic journal tick (widget button before the database confirms)
 
+    /// Tick for the check-in day at `now`; a snapshot from an earlier check-in day is first
+    /// rolled over (nothing answered yet) so the tick shows.
+    public func ticking(id: String, done: Bool, now: Date, calendar: Calendar = .current) -> WidgetSnapshot {
+        var copy = self
+        let day = JournalDay.defaultCheckIn(now: now, calendar: calendar)
+        if copy.journal.date != day {
+            copy.journal.date = day
+            copy.journal.answered = 0
+            for i in copy.journal.toggles.indices { copy.journal.toggles[i].done = false }
+        }
+        return copy.settingToggle(id: id, done: done)
+    }
+
     public func settingToggle(id: String, done: Bool) -> WidgetSnapshot {
         var copy = self
         guard let i = copy.journal.toggles.firstIndex(where: { $0.id == id }), copy.journal.toggles[i].done != done else { return copy }

@@ -56,7 +56,7 @@ nonisolated final class WatchLink: NSObject, WCSessionDelegate, @unchecked Senda
             let queue = JournalToggleQueue.load(JournalToggleQueue.watchPending, in: container)
             try? JournalToggleQueue.save(queue + [PendingJournalToggle(itemID: itemID, done: done, date: date, at: Date())],
                                          JournalToggleQueue.watchPending, in: container)
-            guard let s = WidgetSnapshot.read(from: container)?.settingToggle(id: itemID, done: done) else { return nil }
+            guard let s = WidgetSnapshot.read(from: container)?.ticking(id: itemID, done: done, now: Date()) else { return nil }
             try? s.write(to: container)
             return s
         }

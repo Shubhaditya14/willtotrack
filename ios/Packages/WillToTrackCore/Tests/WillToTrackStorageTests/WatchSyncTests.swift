@@ -36,3 +36,11 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(JournalToggleQueue.load(JournalToggleQueue.watchPending, in: folder) == [tick])
     #expect(JournalToggleQueue.load("missing.json", in: folder).isEmpty)
 }
+
+@Test func tickingAnOldSnapshotRollsTheJournalOver() {
+    let yesterday = WidgetSnapshot.sample(now: t0, creatineDone: true)
+    let later = t0.addingTimeInterval(2 * 86_400)
+    let ticked = yesterday.ticking(id: "J2", done: true, now: later)
+    #expect(ticked.journal.date == JournalDay.defaultCheckIn(now: later))
+    #expect(ticked.toggles(at: later).map(\.done) == [false, true, false] && ticked.journal.answered == 1)
+}

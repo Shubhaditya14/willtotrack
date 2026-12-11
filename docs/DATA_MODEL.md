@@ -240,6 +240,10 @@ usual_start_minute, done_today} or null, journal {date (check-in day), answered,
 Avoids SQLite file locks in the shared container (iOS kills suspended apps holding them, 0xdead10cc).
 Interactive App Intents (e.g. ✓ Creatine) may do one small journal write via WillToTrackStorage.
 The same snapshot is sent to the Watch via WatchConnectivity for complications.
+Other App Group files (JSON lists of `PendingJournalToggle`): Watch `pending_journal.json` (ticks
+made on the Watch, until the iPhone confirms them); iPhone `watch_inbox.json` (ticks received while
+the database was suspended) and `watch_applied.json` (last 100 applied tick ids, sent back as acks).
+Watch ticks become ordinary `journal_entry` rows (source manual), so they're in the export.
 
 ## Conventions / open questions
 - Primary keys for anything that can be created on the Watch are UUIDs (sync without conflicts).
