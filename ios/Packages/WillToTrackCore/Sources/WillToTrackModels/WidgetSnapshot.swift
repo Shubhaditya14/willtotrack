@@ -173,15 +173,16 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// Toggles as they stand for the check-in day at `now` (a snapshot from an earlier check-in
     /// day shows everything unticked).
-    public func toggles(at now: Date, calendar: Calendar = .current) -> [JournalToggle] {
+    public func toggles(at now: Date, watchOnly: Bool = false, calendar: Calendar = .current) -> [JournalToggle] {
         let current = JournalDay.defaultCheckIn(now: now, calendar: calendar) == journal.date
-        return journal.toggles.map { var t = $0; t.done = current && t.done; return t }
+        return journal.toggles.filter { !watchOnly || $0.onWatch }.map { var t = $0; t.done = current && t.done; return t }
     }
 
     /// The two widget buttons: creatine (if it's a yes/no item) and my chosen item (default: the
     /// first other yes/no item).
-    public func buttonToggles(chosenID: String?, at now: Date, calendar: Calendar = .current) -> [JournalToggle] {
-        let all = toggles(at: now, calendar: calendar)
+    public func buttonToggles(chosenID: String?, at now: Date, watchOnly: Bool = false,
+                              calendar: Calendar = .current) -> [JournalToggle] {
+        let all = toggles(at: now, watchOnly: watchOnly, calendar: calendar)
         let creatine = all.first { $0.key == "creatine" }
         let chosen = all.first { $0.id == chosenID && $0.id != creatine?.id } ?? all.first { $0.id != creatine?.id }
         return [creatine, chosen].compactMap { $0 }

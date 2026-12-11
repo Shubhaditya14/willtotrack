@@ -140,7 +140,8 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
                 HealthWorkoutSummary(uuid: workout.uuid.uuidString, start: workout.startDate, end: workout.endDate,
                                      activity: HealthKitExporter.activityName(workout.workoutActivityType),
                                      isStrength: strength.contains(workout.workoutActivityType),
-                                     source: workout.sourceRevision.source.name)
+                                     source: workout.sourceRevision.source.name,
+                                     externalID: workout.metadata?[HKMetadataKeyExternalUUID] as? String)
             }
     }
 

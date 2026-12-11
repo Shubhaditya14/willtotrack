@@ -31,6 +31,7 @@ struct RootView: View {
         }
         .task(id: app.activations) { await app.workout.observe() }
         .task(id: app.activations) { await app.widgets.run(database: app.database) }
+        .task(id: app.activations) { await app.publishWatchRoutines() }
         .task(id: app.workout.active?.session.restEndsAt) {
             // Rest ran out while the app is open: haptic + clear (the notification covers locked).
             guard let end = app.workout.active?.session.restEndsAt else { return }

@@ -32,9 +32,12 @@ nonisolated struct WorkoutCostJob: Sendable {
         let candidates = try await health.workouts(overlapping: DateInterval(start: start.addingTimeInterval(-600),
                                                                              end: end.addingTimeInterval(600)))
             .filter(\.isStrength)
-        guard let matched = candidates.max(by: { $0.overlap(with: session) < $1.overlap(with: session) }),
-              matched.overlap(with: session) >= 0.3 * min(session.duration, matched.end.timeIntervalSince(matched.start))
-        else {
+        // Exact first: the workout our Watch app saved for this session (its UUID or our id in the
+        // workout's metadata); otherwise the strength workout overlapping it most.
+        let exact = candidates.first { $0.uuid == workout.session.hkWorkoutUUID || $0.externalID == sessionID }
+        let overlapping = candidates.max(by: { $0.overlap(with: session) < $1.overlap(with: session) })
+            .flatMap { $0.overlap(with: session) >= 0.3 * min(session.duration, $0.end.timeIntervalSince($0.start)) ? $0 : nil }
+        guard let matched = exact ?? overlapping else {
             try await saveSessionOnly(srpe: srpe, version: version)
             return .noWatchWorkout
         }

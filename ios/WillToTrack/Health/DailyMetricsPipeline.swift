@@ -99,6 +99,10 @@ nonisolated struct DailyMetricsPipeline: Sendable {
         var sessionFor: [String: WorkoutSession] = [:]
         for (session, _) in sessions {
             guard let end = session.endedAt else { continue }
+            if let exact = workouts.first(where: { $0.uuid == session.hkWorkoutUUID || $0.externalID == session.id }) {
+                sessionFor[exact.uuid] = session   // saved by our Watch app for this session
+                continue
+            }
             let span = DateInterval(start: session.startedAt, end: end)
             if let best = workouts.filter(\.isStrength).max(by: { $0.overlap(with: span) < $1.overlap(with: span) }),
                best.overlap(with: span) >= 0.3 * min(span.duration, best.end.timeIntervalSince(best.start)) {

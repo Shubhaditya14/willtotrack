@@ -146,9 +146,13 @@ public struct HealthWorkoutSummary: Equatable, Sendable {
     public var activity: String
     public var isStrength: Bool
     public var source: String
+    /// HKMetadataKeyExternalUUID — our session id on workouts the WillToTrack Watch app saved.
+    public var externalID: String?
 
-    public init(uuid: String, start: Date, end: Date, activity: String, isStrength: Bool, source: String) {
+    public init(uuid: String, start: Date, end: Date, activity: String, isStrength: Bool, source: String,
+                externalID: String? = nil) {
         self.uuid = uuid
+        self.externalID = externalID
         self.start = start
         self.end = end
         self.activity = activity

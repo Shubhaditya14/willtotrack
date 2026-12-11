@@ -30,7 +30,7 @@ struct ContentView: View {
                             }
                         }
                         Section("Journal") {
-                            ForEach(s.toggles(at: context.date)) { t in
+                            ForEach(s.toggles(at: context.date, watchOnly: true)) { t in
                                 Button {
                                     WatchLink.shared.toggle(itemID: t.id, done: !t.done,
                                                             date: JournalDay.defaultCheckIn(now: context.date))

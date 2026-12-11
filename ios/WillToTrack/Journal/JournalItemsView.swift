@@ -219,6 +219,13 @@ struct JournalItemEditor: View {
                     Text("Splits days into “yes” and “no” to compare next-morning HRV, resting HR and sleep.")
                 }
             }
+            if item.kind == .bool {
+                Section {
+                    Toggle("Show on Apple Watch", isOn: $item.onWatch)
+                } footer: {
+                    Text("Quick-tick it in the Watch app and the Watch journal complication.")
+                }
+            }
             if let error { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle(isNew ? "New item" : "Edit item")

@@ -141,7 +141,7 @@ struct WatchJournalItemEntity: AppEntity {
 
 struct WatchJournalItemQuery: EntityQuery {
     private func all() -> [WatchJournalItemEntity] {
-        WatchTimeline.current().journal.toggles.filter { $0.key != "creatine" }.map { .init(id: $0.id, name: $0.name) }
+        WatchTimeline.current().journal.toggles.filter { $0.key != "creatine" && $0.onWatch }.map { .init(id: $0.id, name: $0.name) }
     }
 
     func entities(for identifiers: [String]) async throws -> [WatchJournalItemEntity] {
@@ -209,7 +209,7 @@ struct WatchJournalView: View {
     let entry: WatchEntry
 
     var body: some View {
-        let buttons = entry.snapshot.buttonToggles(chosenID: entry.chosenItemID, at: entry.date)
+        let buttons = entry.snapshot.buttonToggles(chosenID: entry.chosenItemID, at: entry.date, watchOnly: true)
         if family == .accessoryCircular, let first = buttons.first {
             Button(intent: WatchToggleJournalItemIntent(itemID: first.id, done: !first.done)) {
                 VStack(spacing: 0) {

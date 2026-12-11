@@ -40,7 +40,25 @@ final class AppModel {
         let watch = PhoneConnectivity(database: database)
         self.watch = watch
         widgets.onPublish = { watch.send($0) }
+        // A Watch workout arrived finished: its per-set cost and session load (Phase 6).
+        watch.onWorkoutFinished = { id in
+            Task { _ = try? await WorkoutCostJob(database: database, health: health, sessionID: id).run() }
+        }
         watch.activate()
+    }
+
+    /// Routines for the Watch's picker, re-sent whenever they (or last time's sets) change.
+    func publishWatchRoutines() async {
+        do {
+            for try await routines in database.observeWatchRoutines() { watch.update(routines: routines) }
+        } catch {}
+    }
+
+    /// The Watch's Apple workout reaches the iPhone's Health minutes after it ends: retry the set
+    /// cost of recent Watch workouts that haven't found its heart rate yet.
+    func retryWatchWorkoutCosts() async {
+        guard let ids = try? await database.watchSessionsNeedingCost(since: Date().addingTimeInterval(-3 * 86_400)) else { return }
+        for id in ids { _ = try? await WorkoutCostJob(database: database, health: health, sessionID: id).run() }
     }
 
     /// Scene became active: resume the database and finish any seeding that was interrupted.
@@ -49,7 +67,10 @@ final class AppModel {
         activations += 1
         Task { await seedIfNeeded() }
         Task { await refreshDailyMetrics() }
-        Task { await watch.processInbox() }
+        Task {
+            await watch.processInbox()
+            await retryWatchWorkoutCosts()
+        }
     }
 
     /// Recomputes daily_metrics from Health (at most every 10 min unless forced).
