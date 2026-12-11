@@ -160,3 +160,17 @@ Format: date — decision — why. Append, don't rewrite.
   the reminder's "Log creatine") and toggle (tap again to untick). iPhone: one direct journal write
   from the widget extension. Watch: queued and forwarded by the Watch app (it runs when the iPhone
   sends a snapshot, when I open it, or on a ~30-min background refresh).
+- 2026-12-11 — Watch logger sync: the Watch sends the **whole session** (session + exercises + sets,
+  UUIDs made on the Watch) with a revision after every structural change (start, set done, RPE,
+  add set, finish); Crown edits ride along with the next one. The iPhone replaces its copy only
+  for a newer revision (`watch_workout_sync`), so retries/duplicates are no-ops; transferUserInfo
+  queues offline and keeps order; a message also goes when the iPhone is reachable. Acks come
+  back in the application context → "Synced". The iPhone stays the source of truth; a Watch
+  workout in progress is not the iPhone's active workout (`workout_session.source`).
+- 2026-12-11 — Watch workouts are saved to Apple Health with `HKMetadataKeyExternalUUID` = session id
+  and the UUID stored on the session → exact matching for set cost / strain (overlap matching
+  remains for Bevel/Lyfta workouts). Set cost is retried on activation for 3 days because the
+  Watch's workout reaches the iPhone's Health minutes later.
+- 2026-12-11 — Crash/relaunch: WatchWorkoutState saved to the Watch app's container after every
+  tap; `handleActiveWorkoutRecovery` → `recoverActiveWorkoutSession()`; if the system had ended
+  the HK session, a new one starts (HR keeps recording; set cost reads HR over the whole session).

@@ -1,8 +1,10 @@
 import SwiftUI
+import WatchKit
 import WillToTrackModels
 
 @main
 struct WillToTrackWatchApp: App {
+    @WKApplicationDelegateAdaptor private var appDelegate: WatchAppDelegate
     @State private var store = WatchStore()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -10,6 +12,8 @@ struct WillToTrackWatchApp: App {
         WindowGroup {
             ContentView()
                 .environment(store)
+                .environment(WorkoutManager.shared)
+                .task { await WorkoutManager.shared.recover() }   // relaunched mid-workout
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { WatchLink.shared.flush() }
@@ -24,6 +28,13 @@ struct WillToTrackWatchApp: App {
             await WatchLink.shared.waitUntilIdle()
             await WatchLink.shared.scheduleRefresh()
         }
+    }
+}
+
+/// watchOS relaunches the app after a crash while a workout session is running and calls this.
+final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+    func handleActiveWorkoutRecovery() {
+        Task { await WorkoutManager.shared.recover() }
     }
 }
 

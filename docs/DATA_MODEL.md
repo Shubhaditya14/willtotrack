@@ -9,8 +9,8 @@ stepCount, activeEnergyBurned, bodyMass, dietaryCaffeine, dietaryWater,
 numberOfAlcoholicBeverages, mindfulSession, workouts (+ HR series, routes),
 characteristics dateOfBirth + biologicalSex (HRmax / TRIMP constants, Phase 5).
 
-All requested in one sheet by `HealthKitDataSource` (iOS app target — the only HealthKit importer);
-no write types yet. Other code uses the `HealthDataSource` protocol and plain values
+All requested in one sheet by `HealthKitDataSource` (iOS app target); the iPhone writes nothing.
+The Watch app (`WorkoutManager`) asks separately: share workouts, read heart rate + active energy. Other code uses the `HealthDataSource` protocol and plain values
 (`HealthSample`, `SleepSegment`, `SleepNight`) from WillToTrackModels.
 
 Today screen "last night": Apple Watch sleep-stage samples (source product type `Watch*`; iPhone
@@ -19,7 +19,11 @@ research `sleep_nights`); the session that ended most recently before noon today
 the metric day boundary is still OPEN (ALGORITHMS.md).
 
 ## HealthKit (write)
-Strength workouts we log on phone (if no Apple Workout covered it), mindful minutes (optional).
+Watch strength logger (Phase 9): one `HKWorkout` (.traditionalStrengthTraining, indoor) per Watch
+session via `HKWorkoutSession` + `HKLiveWorkoutBuilder` (HR samples collected continuously), with
+metadata `HKMetadataKeyExternalUUID` = our `workout_session.id`; its UUID is also stored in
+`workout_session.hk_workout_uuid`. Set cost and daily strain match it exactly by either.
+Not yet: workouts logged on the phone alone, mindful minutes.
 
 ## SQLite (GRDB) — App Group container
 File: `<App Group container>/Database/willtotrack.sqlite` (GRDB `DatabasePool`, WAL). Migrations

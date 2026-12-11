@@ -13,6 +13,8 @@ nonisolated final class WatchLink: NSObject, WCSessionDelegate, @unchecked Senda
 
     private let lock = NSLock()
     private var listeners: [@Sendable (WidgetSnapshot) -> Void] = []
+    private var routineListeners: [@Sendable ([WatchRoutine]) -> Void] = []
+    private var ackListeners: [@Sendable ([String: Int]) -> Void] = []
 
     func activate() {
         guard WCSession.isSupported(), WCSession.default.activationState != .activated else { return }
@@ -24,6 +26,47 @@ nonisolated final class WatchLink: NSObject, WCSessionDelegate, @unchecked Senda
         lock.withLock { listeners.append(listener) }
     }
 
+    func onRoutines(_ listener: @escaping @Sendable ([WatchRoutine]) -> Void) {
+        lock.withLock { routineListeners.append(listener) }
+    }
+
+    /// [session id: revision] the iPhone has stored.
+    func onWorkoutAcks(_ listener: @escaping @Sendable ([String: Int]) -> Void) {
+        lock.withLock { ackListeners.append(listener) }
+    }
+
+    private static let routinesFile = "watch_routines.json"
+    private static let acksFile = "watch_workout_acks.json"
+
+    /// Routines the iPhone last sent (kept for offline use at the gym).
+    static func storedRoutines() -> [WatchRoutine] {
+        guard let data = AppGroup.container.flatMap({ try? Data(contentsOf: $0.appending(path: routinesFile)) }) else { return [] }
+        return (try? JSONDecoder().decode([WatchRoutine].self, from: data)) ?? []
+    }
+
+    static func storedAcks() -> [String: Int] {
+        guard let data = AppGroup.container.flatMap({ try? Data(contentsOf: $0.appending(path: acksFile)) }) else { return [:] }
+        return (try? JSONDecoder().decode([String: Int].self, from: data)) ?? [:]
+    }
+
+    // MARK: Workouts → iPhone
+
+    /// The whole session; WatchConnectivity queues it until the iPhone is reachable (guaranteed,
+    /// in order), and a message goes straight away when it is. The iPhone ignores repeats.
+    func send(_ payload: WatchWorkoutPayload) {
+        activate()
+        let session = WCSession.default
+        guard WCSession.isSupported(), session.activationState == .activated,
+              let data = try? WatchWorkoutPayload.encoded(payload) else { return }
+        if session.isReachable { session.sendMessage([WatchSync.workoutKey: data], replyHandler: nil, errorHandler: nil) }
+        session.transferUserInfo([WatchSync.workoutKey: data])
+    }
+
+    /// Transfers still waiting for the iPhone.
+    var queuedTransfers: Int {
+        WCSession.isSupported() ? WCSession.default.outstandingUserInfoTransfers.filter { $0.userInfo[WatchSync.workoutKey] != nil }.count : 0
+    }
+
     /// The snapshot stored on this Watch (with unconfirmed Watch ticks applied).
     static func stored() -> WidgetSnapshot? {
         AppGroup.container.flatMap(WidgetSnapshot.read(from:))
@@ -32,6 +75,16 @@ nonisolated final class WatchLink: NSObject, WCSessionDelegate, @unchecked Senda
     // MARK: Snapshot from the iPhone
 
     private func apply(_ payload: [String: Any]) {
+        if let container = AppGroup.container {
+            if let data = payload[WatchSync.routinesKey] as? Data, let routines = try? JSONDecoder().decode([WatchRoutine].self, from: data) {
+                try? data.write(to: container.appending(path: Self.routinesFile), options: .atomic)
+                lock.withLock { routineListeners }.forEach { $0(routines) }
+            }
+            if let acks = payload[WatchSync.workoutAcksKey] as? [String: Int], let data = try? JSONEncoder().encode(acks) {
+                try? data.write(to: container.appending(path: Self.acksFile), options: .atomic)
+                lock.withLock { ackListeners }.forEach { $0(acks) }
+            }
+        }
         guard let data = payload[WatchSync.snapshotKey] as? Data, let incoming = try? WidgetSnapshot.decoded(data),
               let container = AppGroup.container else { return }
         let applied = Set(payload[WatchSync.appliedKey] as? [String] ?? [])

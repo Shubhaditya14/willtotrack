@@ -114,6 +114,13 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Strength logger on wrist (tap set done → precise timestamps), runs HKWorkoutSession so HR is
   sampled continuously during lifting.
 - Quick journal logging.
+- **Built 2026-12-11:** routine picker (routines from the iPhone, sets pre-filled from last time);
+  set screen with Start / Done (timestamps), Digital Crown for kg (2.5 steps), reps or seconds —
+  tap the value to choose; later open sets at the same weight follow; RPE picker after each set;
+  rest timer with two strong taps when it's over; live HR; swipe left for controls (elapsed, Water
+  Lock, add set, finish with session RPE, discard, sync status), right for the exercise list;
+  summary after finishing. Saved after every tap; relaunch mid-workout resumes the sets and the
+  HKWorkoutSession. Journal: yes/no items with "Show on Apple Watch" on.
 
 ## Phase plan
 
