@@ -17,6 +17,9 @@ from typing import Any, Callable
 
 import numpy as np
 
+from willtotrack_research.metrics.cardio import (
+    dedupe_overlaps, hr_target_result, hr_zones, pace_target_result, splits, step_windows, time_in_zones,
+)
 from willtotrack_research.metrics import ALGO_VERSION
 from willtotrack_research.metrics.heart_rate import hr_max_tanaka, observed_hr_max, percent_hrr
 from willtotrack_research.metrics.hrv import hrv_baseline
@@ -331,6 +334,72 @@ def daily_fixture() -> dict:
                                    sleep_min=sleep[:7], load=load[:7])]}
 
 
+def cardio_fixture() -> dict:
+    """Synthetic 4×4-style run: 5 s HR, 2 s distance samples, one 45 s pause."""
+    t, hr = synthetic_workout_hr()
+    lower = hr_zones(52.0, 190.0)
+    rng = np.random.default_rng(41)
+    dist, s = [], 0.0
+    while s < 35 * 60:
+        if abs(s - 600) < 1e-9:
+            s += 45.0                       # paused 600–645 s: no distance
+        dist.append([s, s + 2.0, round(float(2 * (3.2 + 0.4 * rng.standard_normal())), 3)])
+        s += 2.0
+    pauses = [[600.0, 645.0]]
+    goals = [{"kind": "time", "value": 300}] + [{"kind": "time", "value": 180}, {"kind": "time", "value": 120}] * 4 \
+        + [{"kind": "distance", "value": 800}, {"kind": "open"}]
+    windows = step_windows(goals, duration_s=35 * 60, pauses=pauses, distance_samples=dist)
+    return {
+        "hr_zones": [
+            _case("default_bounds", hr_zones, hr_rest=52.0, hr_max=190.0),
+            _case("custom_bounds", hr_zones, hr_rest=60.0, hr_max=185.0, bounds=[0.55, 0.65, 0.72, 0.84, 0.93]),
+            _case("max_below_rest", hr_zones, hr_rest=190.0, hr_max=60.0),
+        ],
+        "time_in_zones": [
+            _case("synthetic_intervals", time_in_zones, times_s=t, hr=hr, lower_bpm=lower),
+            _case("single_sample", time_in_zones, times_s=[0.0], hr=[150.0], lower_bpm=lower),
+        ],
+        "splits": [
+            _case("synthetic_run", splits, distance_samples=dist, pauses=pauses),
+            _case("half_km_splits", splits, distance_samples=dist[:400], pauses=pauses, split_m=500.0),
+            _case("no_distance", splits, distance_samples=[], pauses=[]),
+        ],
+        "step_windows": [
+            _case("warmup_4x_distance_open", step_windows, goals=goals, duration_s=35 * 60.0,
+                  pauses=pauses, distance_samples=dist),
+            _case("ended_early", step_windows, goals=goals, duration_s=900.0, pauses=pauses, distance_samples=dist),
+            _case("open_in_middle", step_windows, goals=[{"kind": "time", "value": 60}, {"kind": "open"},
+                                                         {"kind": "time", "value": 60}], duration_s=600.0),
+        ],
+        "hr_target_result": [
+            _case(f"interval_{i}", hr_target_result, times_s=t, hr=hr, start_s=w[0], end_s=w[1],
+                  low=lower[3], high=190.0)
+            for i, w in enumerate(windows[1:9]) if w is not None
+        ] + [
+            _case("dropout_window", hr_target_result, times_s=t, hr=hr, start_s=700.0, end_s=900.0, low=150.0, high=180.0),
+            _case("bad_range", hr_target_result, times_s=t, hr=hr, start_s=0.0, end_s=60.0, low=170.0, high=160.0),
+        ],
+        "pace_target_result": [
+            _case("distance_step", pace_target_result, distance_samples=dist, pauses=pauses,
+                  start_s=windows[9][0], end_s=windows[9][1], fast_s_per_km=280.0, slow_s_per_km=330.0),
+            _case("across_pause", pace_target_result, distance_samples=dist, pauses=pauses,
+                  start_s=500.0, end_s=800.0, fast_s_per_km=280.0, slow_s_per_km=300.0),
+            _case("too_short", pace_target_result, distance_samples=dist, pauses=pauses,
+                  start_s=0.0, end_s=4.0, fast_s_per_km=280.0, slow_s_per_km=330.0),
+        ],
+        "dedupe_overlaps": [
+            _case("mixed", dedupe_overlaps, workouts=[
+                {"start_s": 0.0, "end_s": 3600.0, "coverage": 0.95},
+                {"start_s": 60.0, "end_s": 3500.0, "coverage": 0.95},
+                {"start_s": 3000.0, "end_s": 7200.0, "coverage": 0.9},
+                {"start_s": 3300.0, "end_s": 3400.0, "coverage": 0.2},
+                {"start_s": -3600.0, "end_s": 12600.0, "coverage": 0.1}]),
+            _case("ties_keep_first", dedupe_overlaps, workouts=[
+                {"start_s": 0.0, "end_s": 600.0, "coverage": 0.5}, {"start_s": 0.0, "end_s": 600.0, "coverage": 0.5}]),
+        ],
+    }
+
+
 BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "heart_rate": (heart_rate_fixture, "Shared inputs (Tanaka 2001, Karvonen 1957, observed HRmax [OUR DESIGN])"),
     "trimp": (trimp_fixture, "§1 Banister 1991 / Edwards 1993 TRIMP"),
@@ -341,6 +410,7 @@ BUILDERS: dict[str, tuple[Callable[[], dict], str]] = {
     "journal": (journal_fixture, "§10 journal insights: moving block bootstrap (Künsch 1989), streaks"),
     "set_cost": (set_cost_fixture, "§6 per-set cost [OUR DESIGN]: %HRR (Karvonen 1957), HRR60 (Cole 1999)"),
     "scores": (scores_fixture, "§1b strain score, §4b sleep score [OUR DESIGN]; sleep floor Watson 2015"),
+    "cardio": (cardio_fixture, "§11 cardio: Karvonen zones, time in zone, splits, interval targets, overlaps [OUR DESIGN]"),
     "daily": (daily_fixture, "daily_metrics series: §2 load, §3 HRV band, §4 recovery draft, §1b/§4b scores"),
 }
 

@@ -297,3 +297,86 @@ def test_recovery_never_comes_from_rhr_and_sleep_alone():
     n = 30
     rows = daily_series(rhr=[55.0] * n, ln_hrv=[None] * n, sleep_min=[420.0] * n, load=[0.0] * n)
     assert all(r["recovery"] is None for r in rows)
+
+
+# ---------- §11 structured cardio ----------
+from willtotrack_research.metrics.cardio import (  # noqa: E402
+    dedupe_overlaps, hr_target_result, hr_zones, pace_target_result, splits, step_windows, time_in_zones,
+)
+
+
+def test_hr_zones_karvonen():
+    # rest 50, max 190 → HRR 140: 50% → 120, 60% → 134, 70% → 148, 80% → 162, 90% → 176
+    assert hr_zones(50, 190) == approx([120, 134, 148, 162, 176])
+    with pytest.raises(ValueError):
+        hr_zones(190, 50)
+    with pytest.raises(ValueError):
+        hr_zones(50, 190, bounds=(0.5, 0.6, 0.6, 0.8, 0.9))
+
+
+def test_time_in_zones_lower_inclusive_and_gaps():
+    lower = [120, 134, 148, 162, 176]
+    # intervals (60 s each): HR 100 → below, 120 → Z1 (inclusive), 150 → Z3; a 300 s gap is dropped
+    got = time_in_zones([0, 60, 120, 180, 480], [100, 100, 140, 160, 160], lower)
+    # interval HRs: 100 (below), 120 (Z1), 150 (Z3), gap dropped
+    assert got == approx([60, 60, 0, 60, 0, 0])
+
+
+def test_splits_with_pause():
+    # 2.5 km at a steady 5 min/km in 10 s samples, with a 60 s pause after km 1 (no distance)
+    samples, t, d = [], 0.0, 0.0
+    while d < 2500 - 1e-9:
+        if abs(t - 300) < 1e-9:
+            t += 60  # paused 300–360
+        samples.append((t, t + 10, 10 * 1000 / 300)); t += 10; d += 10 * 1000 / 300
+    out = splits(samples, pauses=[(300, 360)])
+    assert [s["index"] for s in out] == [1, 2, 3]
+    assert out[0]["seconds"] == approx(300) and out[1]["seconds"] == approx(300)
+    assert out[2]["distance_m"] == approx(500, abs=1e-6) and out[2]["seconds"] == approx(150)
+
+
+def test_step_windows_time_distance_open():
+    # 1 km at 4 m/s after a 60 s time step; pause of 30 s inside the time step
+    dist = [(t, t + 1, 4.0) for t in range(90, 400)]
+    goals = [{"kind": "time", "value": 60}, {"kind": "distance", "value": 1000}, {"kind": "open"}]
+    w = step_windows(goals, duration_s=600, pauses=[(20, 50)], distance_samples=dist)
+    assert w[0] == approx([0, 90])             # 60 active s + 30 s paused
+    assert w[1] == approx([90, 340])           # 1000 m / 4 m/s
+    assert w[2] == approx([340, 600])          # last open step runs to the end
+    # an open step in the middle loses everything after it; ending early → None
+    w = step_windows([{"kind": "open"}, {"kind": "time", "value": 60}], duration_s=600)
+    assert w == [None, None]
+    assert step_windows([{"kind": "time", "value": 600}, {"kind": "time", "value": 60}], duration_s=300) \
+        == [approx([0, 300]), None]
+
+
+def test_hr_target_skips_lag_and_needs_coverage():
+    # 240 s step: lag = min(90, 80) = 80 → scored window 80–240 s. HR 150 until 120 s, then 175.
+    t = list(range(0, 241, 10))
+    hr = [150 if s < 120 else 175 for s in t]
+    r = hr_target_result(t, hr, 0, 240, low=170, high=180)
+    # intervals with midpoints 85..235: 85,95,105 → HR 150; 115 → (150+175)/2 = 162.5; 125.. → 175
+    assert r["scored_s"] == approx(160)
+    assert r["in_fraction"] == approx(120 / 160) and r["below_fraction"] == approx(40 / 160)
+    assert r["hit"] is True
+    sparse = hr_target_result([0, 200], [175, 175], 0, 240, 170, 180)
+    assert sparse["hit"] is None  # the only interval is 200 s long > 120 s gap
+
+
+def test_pace_target():
+    dist = [(t, t + 1, 3.0) for t in range(0, 400)]  # 3 m/s = 333.3 s/km
+    r = pace_target_result(dist, [], 0, 400, fast_s_per_km=320, slow_s_per_km=340)
+    assert r["pace_s_per_km"] == approx(1000 / 3) and r["hit"] is True
+    assert pace_target_result(dist, [], 0, 10, 320, 340)["hit"] is None  # 30 m < 50 m
+
+
+def test_dedupe_overlaps():
+    w = [{"start_s": 0, "end_s": 3600, "coverage": 0.95},        # Watch workout
+         {"start_s": 60, "end_s": 3500, "coverage": 0.95},       # same session from another app
+         {"start_s": 3000, "end_s": 7200, "coverage": 0.9},      # 600 s overlap of 4200 → kept, excluded part
+         {"start_s": -3600, "end_s": 12600, "coverage": 0.1}]    # forgotten-running session
+    out = dedupe_overlaps(w)
+    assert out[0] == {"duplicate": False, "exclude": []}
+    assert out[1]["duplicate"] is True
+    assert out[2] == {"duplicate": False, "exclude": [[3000, 3600]]}
+    assert out[3]["duplicate"] is False and out[3]["exclude"] == [[0, 7200]]   # 7200 / 16200 < 50%

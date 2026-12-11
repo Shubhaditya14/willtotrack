@@ -47,7 +47,7 @@ Sampling behaviour only — no health values are recorded here. Source: `researc
   statistics queries, which dedupe).
 - **Biological sex is "not set"** in Health → Banister TRIMP needs it as an explicit app setting.
 
-## 1. Training load — TRIMP  `[PYTHON DONE]` (`metrics/trimp.py`, fixtures `trimp.json`) — Banister `[SWIFT DONE]` (`HeartRateMetrics.banisterTrimp`)
+## 1. Training load — TRIMP  `[PYTHON DONE]` (`metrics/trimp.py`, fixtures `trimp.json`) — Banister and Edwards `[SWIFT DONE]` (`HeartRateMetrics.banisterTrimp` / `.edwardsTrimp`)
 
 **Sources:** Banister EW 1991, "Modeling elite athletic performance", in *Physiological Testing of
 Elite Athletes* (Human Kinetics), 403–424. Edwards S 1993, *The Heart Rate Monitor Book* (a book).
@@ -264,3 +264,55 @@ Implementation (2026-12-10):
   creatine are never compared (creatine: consistency only — effects build over weeks).
 - Streak = consecutive logged days ending today (or yesterday if today isn't logged yet);
   consistency = logged days ÷ days since the item was added (and over the last 30 days).
+
+## 11. Structured cardio (zones, intervals, splits)  `[PYTHON DONE]` (`metrics/cardio.py`, fixtures `cardio.json`) `[SWIFT DONE]` (`CardioMetrics`)
+
+**HR zones — Karvonen et al. 1957** (Ann Med Exp Biol Fenn 35:307–315), heart-rate-reserve method:
+`zone lower edge (bpm) = HRrest + f × (HRmax − HRrest)`, `f = 0.5 / 0.6 / 0.7 / 0.8 / 0.9` for
+zones 1–5 (zone 5 tops out at HRmax). HRmax/HRrest = shared inputs (observed HRmax or Tanaka; 7-day
+median RHR). **[OUR DESIGN — boundary choice]:** no single published 5-zone %HRR scheme exists for
+training zones (ACSM's %HRR bands — Garber et al. 2011, MSSE 43:1334–1359 — are intensity
+categories for health prescription: < 30 / 30–39 / 40–59 / 60–89 / ≥ 90 %). We borrow Edwards'
+decile edges (which he defined on %HRmax) and apply them to %HRR. Every edge can be overridden in
+Settings ▸ Heart rate zones (stored as bpm).
+**Time in zone:** same per-interval integration as TRIMP §1 (interval HR = mean of its endpoints,
+gaps > 120 s are missing data); zones are lower-inclusive; below zone 1 is its own bin.
+**Targets sent to the Watch:** zones are converted to bpm ranges when the plan is sent
+(WorkoutKit `HeartRateRangeAlert`), so the Watch alerts on *our* zones — not Apple's zone numbers,
+which use Apple's own boundaries. Changing zones later does not change a plan already sent.
+**Presets** (starting points; every step is editable):
+- *Zone 2, 40 min* — one 40-min step in our zone 2.
+- *Norwegian 4×4* — Helgerud et al. 2007 (Med Sci Sports Exerc 39:665–671): 10-min warm-up,
+  4 × (4 min at 90–95 % HRmax + 3 min active recovery ≈ 70 % HRmax), open cool-down. Work steps get
+  a 90–95 % HRmax bpm alert; warm-up/recovery have no alert (the paper gives a point, not a range).
+- *Tempo 20 min* — Daniels' Running Formula (3rd ed., 2014) threshold run: 20 min at 88–92 % HRmax,
+  10-min warm-up, open cool-down.
+- *6 × 1 km* — Daniels "I" (VO2max) reps: 1 km at 97–100 % HRmax with 3-min jog recoveries
+  (Daniels: recoveries equal to or slightly shorter than the rep), 10-min warm-up, open cool-down.
+  Short reps rarely reach the HR target — switch the work step to a pace target once you know your pace.
+**Splits:** per km from Apple's distance samples for that workout (distance spread evenly within
+each sample), time = elapsed minus pauses; a final partial split is shown with its distance.
+**HRR60:** Apple's Cardio Recovery value (`heartRateRecoveryOneMinute`) recorded after the workout
+when present; otherwise §6 `hrr60` (Cole et al. 1999) on the workout's samples; otherwise "not
+available" (the Watch samples HR every few minutes once a workout ends).
+**Interval boundaries [OUR DESIGN]:** the Watch's segment events are km splits, not steps (checked
+on my export 2026-12-11), so each step's window is rebuilt from the plan: time goals = active
+seconds (pauses excluded), distance goals = when the workout's cumulative distance reaches the
+goal, an open last step runs to the end. After an open step in the middle (or once the workout has
+ended) the remaining steps are "not aligned". Skipping a step on the Watch shifts everything after
+it — the screen says "reconstructed from the plan".
+**Did I hit the target? [OUR DESIGN]:** HR target — skip the first `min(90 s, ⅓ of the step)`
+(HR needs time to reach a new level; a 4-min interval is judged on its last 2 min 40 s), then the
+fraction of HR time inside the range (an HR interval counts where its midpoint falls); **hit = ≥ 50 %**
+of the scored time in range; no verdict when HR covers < 50 % of the scored window. Below/above
+fractions are shown too. Pace target — mean pace (active seconds ÷ km) over the step inside the
+range = hit; no verdict under 50 m.
+**Daily strain / double counting [OUR DESIGN]:** strain counts each Apple Health workout once (by
+UUID); the cardio analysis is display-only and never adds load. If two apps record the same
+session, the workout with better HR coverage (then longer, then earlier) is counted; another
+workout with ≥ 50 % of its time inside an already-counted one is a duplicate (0, labelled
+"overlap"), and smaller overlaps are excluded from its HR so shared minutes count once. My export
+(2026-12-11): 44 workouts from 4 sources, **0 overlapping pairs** — the rule is a safeguard.
+**Validation plan:** after a real 4×4 on the Watch, compare our zone minutes with the Workout
+app's zone screen (same bpm edges if I copy ours into Watch settings) and our km splits with Apple's.
+
