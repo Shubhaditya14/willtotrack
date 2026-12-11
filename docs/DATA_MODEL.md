@@ -214,6 +214,20 @@ the last 7 days and recompute the whole series from stored inputs (`WillToTrackA
 same as research `metrics/daily.py`). Runs when the app comes to the foreground (≤ every 10 min) or on
 pull-to-refresh. No background delivery yet.
 
+`v9_cardio` (Phase 7):
+- `cardio_template.structure` = `CardioPlan` JSON (activity, location, warmup, blocks of
+  work/recovery steps × iterations, cooldown; goal open/time/distance; target none / zone n /
+  heartRate bpm / percentHRMax / pace s/km). The template id doubles as the WorkoutKit plan id.
+- `cardio_session` (id = Apple workout UUID, template_id → cardio_template SET NULL, plan_name, start,
+  end, activity, duration_s active, distance_m, avg/max HR, hr_rest/hr_max used, zone_source,
+  zone1–5_bpm lower edges, below_zone_s + zone1–5_s, banister/edwards TRIMP, hr_coverage, hrr60 +
+  source, alignment, computed_at, algo_version). Display-only — strain stays in `workout_load`.
+- `cardio_step` (session_id, position) PK → cascade: kind, block, iteration, goal, target, start_s,
+  end_s, mean_hr, in/below/above fraction, distance_m, pace_s_per_km, hit.
+- `cardio_split` (session_id, position) PK → cascade: distance_m, seconds.
+- `workout_load` rebuilt so `source` may be `overlap` (§11 rule).
+- Zone override: app_meta `profile_zones_bpm` = "z1,z2,z3,z4,z5" lower edges (absent = Karvonen).
+
 ## Widget snapshot — JSON file in App Group (not SQLite)
 `widget_snapshot.json` written by the app after each recompute; widgets read only this file.
 Fields: date, generated_at, recovery / strain / sleep {value, calibratingRemaining}, status.

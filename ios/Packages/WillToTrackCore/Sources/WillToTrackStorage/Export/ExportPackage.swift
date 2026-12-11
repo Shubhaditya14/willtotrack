@@ -215,7 +215,8 @@ extension AppDatabase {
     public func algoVersionsInUse() throws -> [String: [Int]] {
         try writer.read { db in
             try Dictionary(uniqueKeysWithValues: ExportRegistry.sqlite.filter(\.isComputed).compactMap { spec in
-                guard let table = spec.table else { return nil }
+                // Child tables (cardio_step, cardio_split) carry their parent row's version.
+                guard let table = spec.table, spec.columns.contains(where: { $0.name == "algo_version" }) else { return nil }
                 return (spec.id, try Int.fetchAll(db, sql: "SELECT DISTINCT algo_version FROM \(table) ORDER BY 1"))
             })
         }

@@ -120,6 +120,8 @@ public struct WorkoutLoad: Codable, Hashable, Identifiable, Sendable {
         case srpe
         /// Neither usable HR nor a calibrated sRPE factor yet: counted as 0.
         case none
+        /// ≥ 50 % inside another workout already counted (two apps, one session): 0 (§11).
+        case overlap
     }
 
     /// HealthKit workout UUID, or "session:<id>" for an app workout without one.

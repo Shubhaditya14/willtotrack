@@ -6,9 +6,9 @@ import Testing
 
 private let allMigrations = ["v1", "v2_exercise_aliases", "v3_phase1b_tables", "v4_workout_logging",
                              "v5_routines", "v6_journal", "v7_set_cost",
-                             "v8_daily_scores"]
+                             "v8_daily_scores", "v9_cardio"]
 private let dataModelTables = [
-    "app_meta", "cardio_template", "daily_metrics", "exercise", "journal_entry", "journal_item",
+    "app_meta", "cardio_session", "cardio_split", "cardio_step", "cardio_template", "daily_metrics", "exercise", "journal_entry", "journal_item",
     "routine", "routine_item", "session_exercise", "session_metrics", "set_log", "set_metrics",
     "workout_load", "workout_session",
 ]

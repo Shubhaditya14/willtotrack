@@ -89,7 +89,8 @@ nonisolated struct DailyMetricsPipeline: Sendable {
     }
 
     /// Each workout's load: Banister TRIMP when HR covers ≥ 50% of it; for strength sessions
-    /// without usable HR, k · sRPE (§1b) once k is calibrated; otherwise 0, flagged.
+    /// without usable HR, k · sRPE (§1b) once k is calibrated; otherwise 0, flagged. Two apps
+    /// recording one session count once (§11 overlap rule).
     private func workoutLoads(from start: Date, now: Date, rhr: (Int) -> Double?,
                               progress: @Sendable (Progress) -> Void) async throws -> [WorkoutLoad] {
         let version = WillToTrackAlgorithms.algoVersion()
@@ -111,31 +112,64 @@ nonisolated struct DailyMetricsPipeline: Sendable {
             }
         }
 
-        var loads: [WorkoutLoad] = []
+        // Pass 1: HR and Banister TRIMP per workout (coverage decides which of two overlapping
+        // workouts counts — §11 overlap rule).
+        struct Measured {
+            var hr: [HeartRatePoint]
+            var rest: Double?
+            var coverage: Double?
+        }
+        var measured: [Measured] = []
         for (index, workout) in workouts.enumerated() {
             try Task.checkCancellation()
             progress(Progress(message: "Workout \(index + 1) of \(workouts.count)",
                               fraction: Double(index) / Double(max(workouts.count, 1))))
-            let day = JournalDay.string(workout.start)
-            let dayN = JournalDay.number(day) ?? 0
+            let dayN = JournalDay.number(JournalDay.string(workout.start)) ?? 0
             let rests = ((dayN - 6)...dayN).compactMap(rhr).sorted()
             let rest = rests.isEmpty ? nil : JournalStats.percentileLinear(rests, 0.5)
-            var load = 0.0, source = WorkoutLoad.Source.none, coverage: Double?
-            if let rest, let hrMax, hrMax > rest, let sex {
-                let hr = try await health.heartRate(from: workout.start, to: workout.end)
-                let trimp = HeartRateMetrics.banisterTrimp(timesS: hr.map { $0.date.timeIntervalSince(workout.start) },
-                                                           hr: hr.map(\.bpm), hrRest: rest, hrMax: hrMax, sex: sex)
+            var m = Measured(hr: [], rest: rest, coverage: nil)
+            if let rest, let hrMax, hrMax > rest, sex != nil {
+                m.hr = try await health.heartRate(from: workout.start, to: workout.end)
                 let minutes = workout.end.timeIntervalSince(workout.start) / 60
-                coverage = minutes > 0 ? trimp.minutesCounted / minutes : 0
-                if (coverage ?? 0) >= 0.5 {
-                    load = trimp.trimp
-                    source = .hr
-                }
+                let counted = trimp(m.hr, from: workout.start, rest: rest, hrMax: hrMax, sex: sex!).minutesCounted
+                m.coverage = minutes > 0 ? counted / minutes : 0
             }
+            measured.append(m)
+        }
+        let overlaps = CardioMetrics.dedupeOverlaps(workouts.indices.map { i in
+            CardioMetrics.OverlapInput(startS: workouts[i].start.timeIntervalSince(start),
+                                       endS: workouts[i].end.timeIntervalSince(start), coverage: measured[i].coverage ?? 0)
+        })
+
+        // Pass 2: each workout's load.
+        var loads: [WorkoutLoad] = []
+        for (index, workout) in workouts.enumerated() {
+            let day = JournalDay.string(workout.start)
+            let m = measured[index], overlap = overlaps[index]
             let session = sessionFor[workout.uuid]
-            if source != .hr, workout.isStrength, let factor, let srpe = session.flatMap(Self.srpe) {
-                load = factor * srpe
-                source = .srpe
+            var load = 0.0, source = WorkoutLoad.Source.none, coverage = m.coverage
+            if overlap.duplicate {
+                source = .overlap
+            } else {
+                if let rest = m.rest, let hrMax, let sex, coverage != nil {
+                    // Drop HR already counted by an overlapping workout.
+                    let hr = m.hr.filter { p in
+                        let t = p.date.timeIntervalSince(start)
+                        return !overlap.exclude.contains { t >= $0.start && t <= $0.end }
+                    }
+                    let excluded = overlap.exclude.reduce(0) { $0 + $1.end - $1.start } / 60
+                    let minutes = workout.end.timeIntervalSince(workout.start) / 60 - excluded
+                    let result = trimp(hr, from: workout.start, rest: rest, hrMax: hrMax, sex: sex)
+                    coverage = minutes > 0 ? result.minutesCounted / minutes : 0
+                    if (coverage ?? 0) >= 0.5 {
+                        load = result.trimp
+                        source = .hr
+                    }
+                }
+                if source != .hr, workout.isStrength, let factor, let srpe = session.flatMap(Self.srpe) {
+                    load = factor * srpe
+                    source = .srpe
+                }
             }
             loads.append(WorkoutLoad(id: workout.uuid, date: day, start: workout.start, end: workout.end,
                                      activity: workout.activity, source: source, load: load, hrCoverage: coverage,
@@ -153,6 +187,12 @@ nonisolated struct DailyMetricsPipeline: Sendable {
                                      sessionID: session.id, algoVersion: version))
         }
         return loads
+    }
+
+    private func trimp(_ hr: [HeartRatePoint], from start: Date, rest: Double, hrMax: Double,
+                       sex: HeartRateMetrics.Sex) -> HeartRateMetrics.TrimpResult {
+        HeartRateMetrics.banisterTrimp(timesS: hr.map { $0.date.timeIntervalSince(start) }, hr: hr.map(\.bpm),
+                                       hrRest: rest, hrMax: hrMax, sex: sex)
     }
 
     /// Foster sRPE: session CR-10 × minutes.

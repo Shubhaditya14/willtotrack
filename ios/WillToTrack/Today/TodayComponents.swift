@@ -185,6 +185,7 @@ extension WorkoutLoad.Source {
         case .hr: "from Watch HR"
         case .srpe: "estimated from session RPE"
         case .none: "no usable HR — counted as 0"
+        case .overlap: "same session as another workout — counted once"
         }
     }
 }

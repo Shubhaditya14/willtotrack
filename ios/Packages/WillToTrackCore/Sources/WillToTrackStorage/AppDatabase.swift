@@ -367,6 +367,80 @@ public struct AppDatabase: Sendable {
                 t.column("algo_version", .integer).notNull()
             }
         }
+        // Phase 7: cardio analysis tables; workout_load may mark a workout as an overlap.
+        migrator.registerMigration("v9_cardio") { db in
+            // SQLite can't alter a CHECK constraint → rebuild workout_load (same columns, same order).
+            try db.create(table: "workout_load_v9") { t in
+                t.primaryKey("id", .text)
+                t.column("date", .text).notNull()
+                t.column("start", .datetime).notNull()
+                t.column("end", .datetime).notNull()
+                t.column("activity", .text).notNull()
+                t.column("source", .text).notNull().check(sql: "source IN ('hr', 'srpe', 'none', 'overlap')")
+                t.column("load", .double).notNull()
+                t.column("hr_coverage", .double)
+                t.column("session_id", .text).references("workout_session", onDelete: .setNull)
+                t.column("computed_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+            try db.execute(sql: "INSERT INTO workout_load_v9 SELECT * FROM workout_load")
+            try db.drop(table: "workout_load")
+            try db.rename(table: "workout_load_v9", to: "workout_load")
+            try db.create(index: "workout_load_on_date", on: "workout_load", columns: ["date"])
+
+            try db.create(table: "cardio_session") { t in
+                t.primaryKey("id", .text)                 // Apple Health workout UUID
+                t.column("template_id", .text).references("cardio_template", onDelete: .setNull)
+                t.column("plan_name", .text)
+                t.column("start", .datetime).notNull().indexed()
+                t.column("end", .datetime).notNull()
+                t.column("activity", .text).notNull()
+                t.column("duration_s", .double).notNull()
+                t.column("distance_m", .double)
+                t.column("avg_hr", .double)
+                t.column("max_hr", .double)
+                t.column("hr_rest_bpm", .double)
+                t.column("hr_max_bpm", .double)
+                t.column("zone_source", .text)
+                for z in 1...5 { t.column("zone\(z)_bpm", .double) }
+                t.column("below_zone_s", .double).notNull().defaults(to: 0)
+                for z in 1...5 { t.column("zone\(z)_s", .double).notNull().defaults(to: 0) }
+                t.column("banister_trimp", .double)
+                t.column("edwards_trimp", .double)
+                t.column("hr_coverage", .double)
+                t.column("hrr60", .double)
+                t.column("hrr60_source", .text)
+                t.column("alignment", .text).notNull()
+                t.column("computed_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+            try db.create(table: "cardio_step") { t in
+                t.column("session_id", .text).notNull().references("cardio_session", onDelete: .cascade)
+                t.column("position", .integer).notNull()
+                t.primaryKey(["session_id", "position"])
+                t.column("kind", .text).notNull()
+                t.column("block", .integer)
+                t.column("iteration", .integer)
+                t.column("goal", .text).notNull()
+                t.column("target", .text)
+                t.column("start_s", .double)
+                t.column("end_s", .double)
+                t.column("mean_hr", .double)
+                t.column("in_fraction", .double)
+                t.column("below_fraction", .double)
+                t.column("above_fraction", .double)
+                t.column("distance_m", .double)
+                t.column("pace_s_per_km", .double)
+                t.column("hit", .boolean)
+            }
+            try db.create(table: "cardio_split") { t in
+                t.column("session_id", .text).notNull().references("cardio_session", onDelete: .cascade)
+                t.column("position", .integer).notNull()
+                t.primaryKey(["session_id", "position"])
+                t.column("distance_m", .double).notNull()
+                t.column("seconds", .double).notNull()
+            }
+        }
         return migrator
     }
 }
