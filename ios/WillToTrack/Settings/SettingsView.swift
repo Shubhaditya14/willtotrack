@@ -60,6 +60,13 @@ struct SettingsView: View {
                     Text("Stays on this iPhone. Sex selects the Banister TRIMP constants; age gives the "
                          + "Tanaka HRmax fallback until your Watch has recorded a hard effort.")
                 }
+                Section("Cardio") {
+                    NavigationLink {
+                        HeartRateZonesView()
+                    } label: {
+                        Label("Heart rate zones", systemImage: "heart.circle")
+                    }
+                }
                 Section("Exercise library") {
                     LabeledContent("Exercises", value: exerciseCount.map(String.init) ?? "—")
                     LabeledContent("Dataset version", value: datasetVersion ?? "—")

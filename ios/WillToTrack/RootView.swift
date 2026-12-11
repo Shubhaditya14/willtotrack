@@ -15,6 +15,9 @@ struct RootView: View {
             Tab("Strength", systemImage: "dumbbell", value: AppTab.strength) {
                 StrengthView()
             }
+            Tab("Cardio", systemImage: "figure.run", value: AppTab.cardio) {
+                CardioView()
+            }
             Tab("Journal", systemImage: "checklist", value: AppTab.journal) {
                 JournalView()
             }
@@ -42,7 +45,7 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case today, strength, journal, settings
+    case today, strength, cardio, journal, settings
 }
 
 /// "Workout in progress" bar above the tab bar on every tab; tap to reopen the workout.
