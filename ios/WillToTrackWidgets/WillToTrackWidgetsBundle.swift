@@ -1,16 +1,10 @@
-//
-//  WillToTrackWidgetsBundle.swift
-//  WillToTrackWidgets
-//
-//  Created by Shubhaditya Bechan on 10/12/26.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct WillToTrackWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        WillToTrackWidgets()
+        TodayWidget()
+        JournalWidget()
     }
 }

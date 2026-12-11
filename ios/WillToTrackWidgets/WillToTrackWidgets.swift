@@ -1,86 +1,120 @@
-//
-//  WillToTrackWidgets.swift
-//  WillToTrackWidgets
-//
-//  Created by Shubhaditya Bechan on 10/12/26.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
+import WillToTrackModels
+import WillToTrackStorage
 
-struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), emoji: "😀")
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-        let entry = SimpleEntry(date: Date(), emoji: "😀")
-        completion(entry)
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
-        var entries: [SimpleEntry] = []
-
-        // Generate a timeline consisting of five entries an hour apart, starting from the current date.
-        let currentDate = Date()
-        for hourOffset in 0 ..< 5 {
-            let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, emoji: "😀")
-            entries.append(entry)
-        }
-
-        let timeline = Timeline(entries: entries, policy: .atEnd)
-        completion(timeline)
-    }
-
-//    func relevances() async -> WidgetRelevances<Void> {
-//        // Generate a list containing the contexts this widget is relevant in.
-//    }
-}
-
-struct SimpleEntry: TimelineEntry {
+/// One timeline entry = the snapshot as it should look at `date`.
+struct SnapshotEntry: TimelineEntry {
     let date: Date
-    let emoji: String
+    let snapshot: WidgetSnapshot
+    var relevance: TimelineEntryRelevance?
+    /// Journal widget: my chosen item.
+    var chosenItemID: String?
 }
 
-struct WillToTrackWidgetsEntryView : View {
-    var entry: Provider.Entry
+enum SnapshotTimeline {
+    /// Reads `widget_snapshot.json` from the App Group (sample data if the app never wrote it).
+    static func current() -> WidgetSnapshot {
+        AppDatabase.readWidgetSnapshot() ?? .sample(recovery: nil, strain: nil, sleep: nil, hrvFlag: nil, updatedAgo: 365 * 86_400)
+    }
+
+    /// Entries now, when the data goes stale, at midnight and around my usual gym time. WidgetKit
+    /// renders them ahead of time and asks again after the last one (.atEnd); the app also forces
+    /// a reload whenever it writes a new snapshot.
+    static func timeline(chosenItemID: String? = nil, now: Date = Date()) -> Timeline<SnapshotEntry> {
+        let snapshot = current()
+        let entries = WidgetTimelinePlan.entries(for: snapshot, now: now).map {
+            SnapshotEntry(date: $0.date, snapshot: snapshot,
+                          relevance: TimelineEntryRelevance(score: Float($0.relevance), duration: $0.relevanceDuration),
+                          chosenItemID: chosenItemID)
+        }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+}
+
+struct TodayProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: .now, snapshot: .sample())
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+        completion(SnapshotEntry(date: .now, snapshot: context.isPreview ? .sample() : SnapshotTimeline.current()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+        completion(SnapshotTimeline.timeline())
+    }
+}
+
+struct TodayWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: SnapshotEntry
 
     var body: some View {
-        VStack {
-            HStack {
-                Text("Time:")
-                Text(entry.date, style: .time)
-            }
-
-            Text("Emoji:")
-            Text(entry.emoji)
+        switch family {
+        case .systemSmall: SmallTodayView(snapshot: entry.snapshot, now: entry.date)
+        case .systemMedium: MediumTodayView(snapshot: entry.snapshot, now: entry.date)
+        case .accessoryCircular: RecoveryGaugeView(snapshot: entry.snapshot)
+        case .accessoryRectangular: RectangularTodayView(snapshot: entry.snapshot, now: entry.date)
+        case .accessoryInline: InlineTodayView(snapshot: entry.snapshot)
+        default: SmallTodayView(snapshot: entry.snapshot, now: entry.date)
         }
     }
 }
 
-struct WillToTrackWidgets: Widget {
-    let kind: String = "WillToTrackWidgets"
+/// Recovery / strain / sleep on the Home and Lock Screen.
+struct TodayWidget: Widget {
+    let kind = "Today"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: Provider()) { entry in
-            if #available(macOS 14.0, iOS 17.0, *) {
-                WillToTrackWidgetsEntryView(entry: entry)
-                    .containerBackground(.fill.tertiary, for: .widget)
-            } else {
-                WillToTrackWidgetsEntryView(entry: entry)
-                    .padding()
-                    .background()
-            }
+        StaticConfiguration(kind: kind, provider: TodayProvider()) { entry in
+            TodayWidgetView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("My Widget")
-        .description("This is an example widget.")
+        .configurationDisplayName("Today")
+        .description("Recovery, strain and sleep — updated when WillToTrack recomputes from Apple Health.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
-#Preview(as: .systemSmall) {
-    WillToTrackWidgets()
+// MARK: - Previews (fake snapshots)
+
+private let previewNow = Date()
+
+#Preview("Small", as: .systemSmall) {
+    TodayWidget()
 } timeline: {
-    SimpleEntry(date: .now, emoji: "😀")
-    SimpleEntry(date: .now, emoji: "🤩")
+    SnapshotEntry(date: previewNow, snapshot: .sample())
+    SnapshotEntry(date: previewNow, snapshot: .sample(recovery: 22, hrvFlag: -1))
+    SnapshotEntry(date: previewNow, snapshot: .sample(updatedAgo: 6 * 3600))
+    SnapshotEntry(date: previewNow, snapshot: .sample(recovery: nil, strain: nil, sleep: nil, hrvFlag: nil))
+}
+
+#Preview("Medium", as: .systemMedium) {
+    TodayWidget()
+} timeline: {
+    SnapshotEntry(date: previewNow, snapshot: .sample())
+    SnapshotEntry(date: previewNow, snapshot: .sample(recovery: 48, strain: 88, sleep: 71, updatedAgo: 6 * 3600))
+    SnapshotEntry(date: previewNow, snapshot: .sample(recovery: nil, strain: nil, sleep: nil, hrvFlag: nil))
+}
+
+#Preview("Lock circular", as: .accessoryCircular) {
+    TodayWidget()
+} timeline: {
+    SnapshotEntry(date: previewNow, snapshot: .sample())
+    SnapshotEntry(date: previewNow, snapshot: .sample(recovery: nil))
+}
+
+#Preview("Lock rectangular", as: .accessoryRectangular) {
+    TodayWidget()
+} timeline: {
+    SnapshotEntry(date: previewNow, snapshot: .sample())
+    SnapshotEntry(date: previewNow, snapshot: .sample(updatedAgo: 6 * 3600))
+}
+
+#Preview("Lock inline", as: .accessoryInline) {
+    TodayWidget()
+} timeline: {
+    SnapshotEntry(date: previewNow, snapshot: .sample())
+    SnapshotEntry(date: previewNow, snapshot: .sample(recovery: nil))
 }
