@@ -61,12 +61,4 @@ extension AppDatabase {
         }
     }
 
-    /// widget_snapshot.json in the App Group (widgets read only this file — never SQLite).
-    public static func writeWidgetSnapshot(_ snapshot: WidgetSnapshot, inGroupContainer container: URL? = appGroupContainer) throws {
-        guard let container else { throw AppDatabaseError.appGroupUnavailable(AppGroup.identifier) }
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(snapshot).write(to: container.appending(path: "widget_snapshot.json"), options: .atomic)
-    }
 }

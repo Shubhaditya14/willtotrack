@@ -141,3 +141,14 @@ Format: date — decision — why. Append, don't rewrite.
   my export has 0 overlapping workouts today.
 - 2026-12-11 — New HealthKit read types (distance walking/running, cycling, rowing) for splits →
   the app asks for Health permission once more.
+- 2026-12-11 — Phase 8 widgets read one JSON snapshot, rebuilt from the database on every relevant
+  change (GRDB observation in the app) — not written by individual features.
+- 2026-12-11 — Watch data path: **the iPhone sends the snapshot over WatchConnectivity** (option b),
+  not on-watch computation (option a). (a) would duplicate the whole pipeline on the Watch, needs
+  60+ days of baselines, and can't see my journal, routines, zone/profile settings (they live only
+  in the iPhone's SQLite) — the two devices would disagree and the Watch battery would pay. (b): one
+  source of truth; `updateApplicationContext` (latest state, delivered when the Watch app next
+  runs) + `transferCurrentComplicationUserInfo` when the dials change (wakes the Watch app; ~50/day
+  budget; only with our complication on the face). Cost: the Watch shows what the phone last
+  computed (the phone computes when I open the app). Watch journal buttons queue locally and the
+  Watch app forwards them with `transferUserInfo`.

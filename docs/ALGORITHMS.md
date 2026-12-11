@@ -316,3 +316,16 @@ workout with ≥ 50 % of its time inside an already-counted one is a duplicate (
 **Validation plan:** after a real 4×4 on the Watch, compare our zone minutes with the Workout
 app's zone screen (same bpm edges if I copy ours into Watch settings) and our km splits with Apple's.
 
+## 12. Widget display rules  `[OUR DESIGN]` `[SWIFT DONE]` (`WidgetSnapshot`, `RoutineTiming`, `WidgetTimelinePlan`)
+
+Not health metrics — presentation rules over my own app data (routines, workouts), which the
+Python research code never sees, so they are implemented in Swift only and unit-tested there.
+- **Stale:** widgets say "updated N h ago" once the scores haven't been recomputed from Health for
+  3 h, and label an earlier day's scores as such after midnight.
+- **Today's routine:** the routine I already did today; else the next one in My Routines order after
+  the last routine I did (wrapping); else the first.
+- **Usual start time:** median minute-of-day of finished workouts on the same weekday in the last
+  8 weeks (≥ 2 of them), else of all finished workouts in the last 8 weeks (≥ 3), else unknown.
+- **Smart Stack relevance:** score 1 from 60 min before to 30 min after the usual start (if today's
+  routine isn't done yet), 0.1 otherwise.
+

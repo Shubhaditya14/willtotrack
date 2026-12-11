@@ -16,6 +16,7 @@ final class AppModel {
     let database: AppDatabase
     let health: any HealthDataSource
     let workout: WorkoutModel
+    let widgets = WidgetPublisher()
     private(set) var seedStatus = SeedStatus.idle
     /// Bumped each time the app returns to the foreground; views restart database observations.
     private(set) var activations = 0

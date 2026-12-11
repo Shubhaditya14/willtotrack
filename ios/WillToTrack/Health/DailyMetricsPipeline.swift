@@ -5,7 +5,7 @@ import WillToTrackStorage
 
 /// HealthKit → daily_metrics (ALGORITHMS.md §1–§4b). First run backfills 365 days; later runs
 /// re-read the last 7 days from Health and recompute the whole series from stored inputs.
-/// Also writes widget_snapshot.json for the widgets.
+/// WidgetPublisher turns the saved rows into widget_snapshot.json.
 nonisolated struct DailyMetricsPipeline: Sendable {
     struct Progress: Sendable, Equatable {
         var message: String
@@ -78,14 +78,8 @@ nonisolated struct DailyMetricsPipeline: Sendable {
                 sleepCalibrating: d.sleepNeed.calibratingRemaining, computedAt: now, algoVersion: version)
         }
         try await database.saveDailyMetrics(rows, loads: loads, loadsFrom: JournalDay.string(number: fetchStartN))
-        guard let today = rows.last else { return nil }
-        try? AppDatabase.writeWidgetSnapshot(WidgetSnapshot(
-            date: today.date, generatedAt: now,
-            recovery: .init(value: today.recovery, calibratingRemaining: today.recoveryCalibrating),
-            strain: .init(value: today.strainScore, calibratingRemaining: today.strainCalibrating),
-            sleep: .init(value: today.sleepScore, calibratingRemaining: today.sleepCalibrating),
-            status: TodayStatus.line(today)))
-        return today
+        // The widget snapshot follows from this write (WidgetPublisher observes daily_metrics).
+        return rows.last
     }
 
     /// Each workout's load: Banister TRIMP when HR covers ≥ 50% of it; for strength sessions

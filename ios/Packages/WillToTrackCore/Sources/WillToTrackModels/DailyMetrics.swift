@@ -162,41 +162,6 @@ public struct WorkoutLoad: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// What the widgets and complications show (written to the App Group; Phase 8 reads it).
-public struct WidgetSnapshot: Codable, Equatable, Sendable {
-    public struct Dial: Codable, Equatable, Sendable {
-        public var value: Double?
-        /// > 0 while calibrating.
-        public var calibratingRemaining: Int
-
-        public init(value: Double?, calibratingRemaining: Int) {
-            self.value = value
-            self.calibratingRemaining = calibratingRemaining
-        }
-    }
-
-    public var date: String
-    public var generatedAt: Date
-    public var recovery: Dial
-    public var strain: Dial
-    public var sleep: Dial
-    public var status: String
-
-    public init(date: String, generatedAt: Date, recovery: Dial, strain: Dial, sleep: Dial, status: String) {
-        self.date = date
-        self.generatedAt = generatedAt
-        self.recovery = recovery
-        self.strain = strain
-        self.sleep = sleep
-        self.status = status
-    }
-
-    public enum CodingKeys: String, CodingKey {
-        case date, recovery, strain, sleep, status
-        case generatedAt = "generated_at"
-    }
-}
-
 /// The one-line Today status (ALGORITHMS.md §4b display rules) — plain rules, no AI.
 public enum TodayStatus {
     public static func line(_ day: DailyMetrics) -> String {

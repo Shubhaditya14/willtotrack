@@ -19,21 +19,6 @@ private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
     #expect(try await db.workoutLoads(date: "2026-12-02").map(\.id) == ["HK-1"])   // before loadsFrom: kept
 }
 
-@Test func widgetSnapshotIsWrittenToTheGroupContainer() throws {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let snapshot = WidgetSnapshot(date: "2026-12-10", generatedAt: t0,
-                                  recovery: .init(value: 72, calibratingRemaining: 0),
-                                  strain: .init(value: nil, calibratingRemaining: 5),
-                                  sleep: .init(value: 96, calibratingRemaining: 0), status: "Good day to push.")
-    try AppDatabase.writeWidgetSnapshot(snapshot, inGroupContainer: folder)
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    let read = try decoder.decode(WidgetSnapshot.self, from: Data(contentsOf: folder.appending(path: "widget_snapshot.json")))
-    #expect(read == snapshot)
-}
-
 @Test func statusLineFollowsTheRules() {
     var day = DailyMetrics(date: "d", rhr: 58, rhrBaseline: 54, hrvFlag: -1, recovery: 28, sleepScore: 80)
     #expect(TodayStatus.line(day) == "HRV below your normal range, RHR +4 bpm, short on sleep — take it easier today.")

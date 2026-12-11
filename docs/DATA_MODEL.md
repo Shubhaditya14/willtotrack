@@ -229,8 +229,14 @@ pull-to-refresh. No background delivery yet.
 - Zone override: app_meta `profile_zones_bpm` = "z1,z2,z3,z4,z5" lower edges (absent = Karvonen).
 
 ## Widget snapshot — JSON file in App Group (not SQLite)
-`widget_snapshot.json` written by the app after each recompute; widgets read only this file.
-Fields: date, generated_at, recovery / strain / sleep {value, calibratingRemaining}, status.
+`widget_snapshot.json` (`WidgetSnapshot`, version 2) — widgets read only this file. Built from the
+database by `AppDatabase.buildWidgetSnapshot` and rewritten by the app's `WidgetPublisher` whenever
+daily_metrics, journal, routines or workouts change (GRDB observation), then
+`WidgetCenter.reloadAllTimelines()`. Fields: version, date (metrics day), updated_at (when the metrics
+were computed from Health — drives "updated N h ago"), written_at, recovery / strain / sleep
+{value, calibrating_remaining}, hrv {flag −1/0/+1 or null}, status (§4b line), routine {id, name,
+usual_start_minute, done_today} or null, journal {date (check-in day), answered, total, toggles
+[{id, key, name, done}] for active yes/no items, creatine first}.
 Avoids SQLite file locks in the shared container (iOS kills suspended apps holding them, 0xdead10cc).
 Interactive App Intents (e.g. ✓ Creatine) may do one small journal write via WillToTrackStorage.
 The same snapshot is sent to the Watch via WatchConnectivity for complications.
