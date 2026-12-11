@@ -17,6 +17,7 @@ final class AppModel {
     let health: any HealthDataSource
     let workout: WorkoutModel
     let widgets = WidgetPublisher()
+    let watch: PhoneConnectivity
     private(set) var seedStatus = SeedStatus.idle
     /// Bumped each time the app returns to the foreground; views restart database observations.
     private(set) var activations = 0
@@ -36,6 +37,10 @@ final class AppModel {
         self.database = database
         self.health = health
         self.workout = WorkoutModel(database: database)
+        let watch = PhoneConnectivity(database: database)
+        self.watch = watch
+        widgets.onPublish = { watch.send($0) }
+        watch.activate()
     }
 
     /// Scene became active: resume the database and finish any seeding that was interrupted.
@@ -44,6 +49,7 @@ final class AppModel {
         activations += 1
         Task { await seedIfNeeded() }
         Task { await refreshDailyMetrics() }
+        Task { await watch.processInbox() }
     }
 
     /// Recomputes daily_metrics from Health (at most every 10 min unless forced).

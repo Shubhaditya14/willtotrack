@@ -148,6 +148,20 @@ extension AppDatabase {
         }
     }
 
+    /// Ticks made on the Watch (journal widget / Watch app), oldest first; last one per item wins.
+    public func applyJournalToggles(_ toggles: [PendingJournalToggle]) async throws {
+        try await writer.write { db in
+            for t in toggles.sorted(by: { $0.at < $1.at }) {
+                guard try JournalItem.fetchOne(db, key: t.itemID) != nil else { continue }   // item deleted since
+                if t.done {
+                    try JournalEntry(date: t.date, itemID: t.itemID, valueBool: true, source: .manual, updatedAt: t.at).upsert(db)
+                } else {
+                    try JournalEntry.filter(Column("date") == t.date && Column("item_id") == t.itemID).deleteAll(db)
+                }
+            }
+        }
+    }
+
     /// Every entry (for streaks, consistency and insights), oldest first.
     public func journalEntries() async throws -> [JournalEntry] {
         try await writer.read { db in try JournalEntry.order(Column("date")).fetchAll(db) }
