@@ -63,13 +63,20 @@ public struct WorkoutSession: Codable, Hashable, Identifiable, Sendable {
     public var notes: String?
     /// When the running rest timer ends (survives an app kill).
     public var restEndsAt: Date?
+    /// Where it was logged. A Watch workout in progress isn't the phone's active workout.
+    public var source: Source
+
+    public enum Source: String, Codable, Sendable {
+        case phone, watch
+    }
 
     public init(id: String = UUID().uuidString, name: String? = nil, startedAt: Date,
                 endedAt: Date? = nil, timeZone: String = TimeZone.current.identifier,
                 routineID: String? = nil, sessionRPE: Double? = nil, hkWorkoutUUID: String? = nil,
-                notes: String? = nil, restEndsAt: Date? = nil) {
+                notes: String? = nil, restEndsAt: Date? = nil, source: Source = .phone) {
         self.id = id
         self.name = name
+        self.source = source
         self.startedAt = startedAt
         self.endedAt = endedAt
         self.timeZone = timeZone
@@ -81,7 +88,7 @@ public struct WorkoutSession: Codable, Hashable, Identifiable, Sendable {
     }
 
     public enum CodingKeys: String, CodingKey {
-        case id, name, notes
+        case id, name, notes, source
         case startedAt = "started_at"
         case endedAt = "ended_at"
         case timeZone = "time_zone"

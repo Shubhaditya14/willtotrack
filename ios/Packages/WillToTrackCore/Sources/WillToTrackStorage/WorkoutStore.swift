@@ -313,8 +313,9 @@ extension AppDatabase {
 
     // MARK: Helpers
 
+    /// The iPhone's in-progress workout (a Watch workout in progress is the Watch's).
     static func activeSession(_ db: Database) throws -> WorkoutSession? {
-        try WorkoutSession.filter(Column("ended_at") == nil)
+        try WorkoutSession.filter(Column("ended_at") == nil && Column("source") == WorkoutSession.Source.phone.rawValue)
             .order(Column("started_at").desc).fetchOne(db)
     }
 

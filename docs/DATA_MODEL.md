@@ -228,6 +228,17 @@ pull-to-refresh. No background delivery yet.
 - `workout_load` rebuilt so `source` may be `overlap` (§11 rule).
 - Zone override: app_meta `profile_zones_bpm` = "z1,z2,z3,z4,z5" lower edges (absent = Karvonen).
 
+`v10_watch_logger` (Phase 9):
+- `workout_session.source` = `phone` | `watch`. A Watch workout in progress is not the iPhone's
+  active workout (only `source = phone` counts), so the two never fight over "Resume workout".
+- `journal_item.on_watch` (bool, default true): yes/no item offered on the Watch.
+- `watch_workout_sync` (session_id PK → workout_session cascade, revision, received_at): the
+  highest Watch revision stored. The Watch sends the whole session (`WatchWorkoutPayload`:
+  session + session_exercise + set_log rows with Watch-made UUIDs) after every change; the
+  iPhone replaces its copy only when the revision is newer, so retries/duplicates are no-ops.
+- Routines go to the Watch as `WatchRoutine` (exercises with sets pre-filled by the same rule as
+  "Start routine": last time's warm-ups + target working sets copied from last time).
+
 ## Widget snapshot — JSON file in App Group (not SQLite)
 `widget_snapshot.json` (`WidgetSnapshot`, version 2) — widgets read only this file. Built from the
 database by `AppDatabase.buildWidgetSnapshot` and rewritten by the app's `WidgetPublisher` whenever

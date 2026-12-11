@@ -26,7 +26,7 @@ extension AppDatabase {
         let entries = try JournalEntry.filter(Column("date") == checkIn).fetchAll(db)
         let answered = Set(entries.map(\.itemID)), done = Set(entries.filter { $0.valueBool == true }.map(\.itemID))
         let toggles = items.filter { $0.kind == .bool }
-            .map { WidgetSnapshot.JournalToggle(id: $0.id, key: $0.key, name: $0.name, done: done.contains($0.id)) }
+            .map { WidgetSnapshot.JournalToggle(id: $0.id, key: $0.key, name: $0.name, done: done.contains($0.id), onWatch: $0.onWatch) }
             .sorted { ($0.key == "creatine" ? 0 : 1) < ($1.key == "creatine" ? 0 : 1) }   // creatine first, else journal order
         let journal = WidgetSnapshot.JournalStatus(date: checkIn, answered: items.filter { answered.contains($0.id) }.count,
                                                    total: items.count, toggles: toggles)

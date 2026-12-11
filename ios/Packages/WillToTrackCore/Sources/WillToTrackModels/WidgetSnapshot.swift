@@ -69,12 +69,30 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         public var key: String?
         public var name: String
         public var done: Bool
+        /// Shown on the Watch (journal item setting).
+        public var onWatch: Bool
 
-        public init(id: String, key: String?, name: String, done: Bool) {
+        public init(id: String, key: String?, name: String, done: Bool, onWatch: Bool = true) {
             self.id = id
             self.key = key
             self.name = name
             self.done = done
+            self.onWatch = onWatch
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, key, name, done
+            case onWatch = "on_watch"
+        }
+
+        /// Snapshots written before Phase 9 have no on_watch → true.
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            key = try c.decodeIfPresent(String.self, forKey: .key)
+            name = try c.decode(String.self, forKey: .name)
+            done = try c.decode(Bool.self, forKey: .done)
+            onWatch = try c.decodeIfPresent(Bool.self, forKey: .onWatch) ?? true
         }
     }
 

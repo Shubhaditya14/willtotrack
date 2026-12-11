@@ -47,14 +47,17 @@ public struct JournalItem: Codable, Hashable, Identifiable, Sendable {
     /// more than this; rating → yes if at least this. Defaults: 0 drinks, rating 4.
     public var insightThreshold: Double?
     public var insightsEnabled: Bool
+    /// Yes/no items: offered on the Watch (app and complication).
+    public var onWatch: Bool
     public var healthSource: JournalHealthSource?
     public var createdAt: Date?
 
     public init(id: String = UUID().uuidString, key: String? = nil, name: String, kind: JournalKind,
                 unit: String? = nil, active: Bool = true, position: Int = 0,
                 insightThreshold: Double? = nil, insightsEnabled: Bool = true,
-                healthSource: JournalHealthSource? = nil, createdAt: Date? = nil) {
+                healthSource: JournalHealthSource? = nil, createdAt: Date? = nil, onWatch: Bool = true) {
         self.id = id
+        self.onWatch = onWatch
         self.key = key
         self.name = name
         self.kind = kind
@@ -71,6 +74,7 @@ public struct JournalItem: Codable, Hashable, Identifiable, Sendable {
         case id, key, name, kind, unit, active, position
         case insightThreshold = "insight_threshold"
         case insightsEnabled = "insights_enabled"
+        case onWatch = "on_watch"
         case healthSource = "health_source"
         case createdAt = "created_at"
     }

@@ -16,6 +16,12 @@ public enum WatchSync {
     public static let appliedKey = "applied_toggles"
     /// Watch → iPhone: `[PendingJournalToggle]` JSON.
     public static let togglesKey = "journal_toggles"
+    /// iPhone → Watch: `[WatchRoutine]` JSON (routine picker, pre-filled from last time).
+    public static let routinesKey = "routines"
+    /// Watch → iPhone: `WatchWorkoutPayload` JSON (whole session, replaces the previous revision).
+    public static let workoutKey = "workout"
+    /// iPhone → Watch: `[session id: revision]` the iPhone has stored.
+    public static let workoutAcksKey = "workout_acks"
 }
 
 /// A journal tick made on the Watch, waiting to reach the iPhone's database.

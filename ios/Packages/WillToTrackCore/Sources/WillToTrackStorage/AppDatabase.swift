@@ -441,6 +441,21 @@ public struct AppDatabase: Sendable {
                 t.column("seconds", .double).notNull()
             }
         }
+        // Phase 9: Watch strength logger.
+        migrator.registerMigration("v10_watch_logger") { db in
+            try db.alter(table: "workout_session") { t in
+                t.add(column: "source", .text).notNull().defaults(to: "phone").check(sql: "source IN ('phone', 'watch')")
+            }
+            try db.alter(table: "journal_item") { t in
+                t.add(column: "on_watch", .boolean).notNull().defaults(to: true)
+            }
+            // Highest Watch revision stored per session: older or repeated transfers are ignored.
+            try db.create(table: "watch_workout_sync") { t in
+                t.primaryKey("session_id", .text).references("workout_session", onDelete: .cascade)
+                t.column("revision", .integer).notNull()
+                t.column("received_at", .datetime).notNull()
+            }
+        }
         return migrator
     }
 }

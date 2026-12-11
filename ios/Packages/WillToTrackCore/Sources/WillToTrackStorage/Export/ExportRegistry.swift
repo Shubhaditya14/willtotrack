@@ -130,9 +130,19 @@ public enum ExportRegistry {
                 ExportColumn("hk_workout_uuid", .text, "Linked Apple Health workout, if any."),
                 ExportColumn("notes", .text, "Workout notes."),
                 timestamp("rest_ends_at", "When the running rest timer ends (in-progress workouts only)."),
+                ExportColumn("source", .text, "phone or watch (logged on Apple Watch)."),
             ],
             from: "FROM workout_session", dateFilter: ("started_at", false), orderBy: "started_at",
             table: "workout_session"),
+        ExportDatasetSpec(
+            id: "watch_workout_sync", title: "Watch sync", description: "Latest Watch revision stored for each Watch workout (sync bookkeeping).",
+            group: .strength,
+            columns: [
+                ExportColumn("session_id", .text, "Workout id (made on the Watch)."),
+                ExportColumn("revision", .integer, "Highest revision received; older transfers are ignored."),
+                timestamp("received_at", "When it arrived."),
+            ],
+            from: "FROM watch_workout_sync", orderBy: "received_at", table: "watch_workout_sync"),
         ExportDatasetSpec(
             id: "session_exercise", title: "Workout exercises", description: "The exercises in each workout, in order.",
             group: .strength,
@@ -417,6 +427,7 @@ public enum ExportRegistry {
                 ExportColumn("insights_enabled", .boolean, "Included in Insights (creatine never is)."),
                 ExportColumn("health_source", .text, "Apple Health pre-fill: caffeine_time, alcohol_drinks, water_ml or mindful_minutes."),
                 timestamp("created_at", "When the item was added (consistency is counted from here)."),
+                ExportColumn("on_watch", .boolean, "Yes/no items: offered on the Apple Watch."),
             ],
             from: "FROM journal_item", orderBy: "position", table: "journal_item"),
         ExportDatasetSpec(
