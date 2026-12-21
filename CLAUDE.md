@@ -105,9 +105,9 @@ ios/
 See `docs/PRODUCT.md` → "Phase plan". Update this line as we progress:
 **Phase 9 built 2026-12-11: Watch strength logger (HKWorkoutSession, Crown logging, rest haptics,
 crash recovery, idempotent sync, exact HK matching). Phase 8 built (widgets, complications).
-Phases 3–9 built (5, 7, 8, 9 awaiting device checks). Still open: Phase 2 steps E (PRs, trophies) and
-F (history editing, exercise charts); HealthKit background delivery (optional GUI step); recovery
-§4 OPEN fixes. Next: Phase 10 (VBT, optional) or Phase 2 E/F.**
+Phase 2 E/F built 2026-12-21 (PRs, trophies, history editing, exercise charts). Phases 2–9 all
+built (5, 7, 8, 9 and 2 E/F awaiting device checks). Still open: HealthKit background delivery
+(optional GUI step); recovery §4 OPEN fixes; Phase 10 (VBT, optional).**
 Phase 0 done 2026-12-10. Phase 2 before 1B, reconciled with additive migrations (v3+). Strength
 done: library + aliases/extras, custom exercises (name based on another), workout logger with rest
 timer, routines, muscle map. Export: Settings ▸ Export data (registry in

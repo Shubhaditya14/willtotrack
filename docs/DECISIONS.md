@@ -174,3 +174,10 @@ Format: date — decision — why. Append, don't rewrite.
 - 2026-12-11 — Crash/relaunch: WatchWorkoutState saved to the Watch app's container after every
   tap; `handleActiveWorkoutRecovery` → `recoverActiveWorkoutSession()`; if the system had ended
   the HK session, a new one starts (HR keeps recording; set cost reads HR over the whole session).
+- 2026-12-21 — PRs and trophies are **derived tables recomputed from the sets** inside the same write
+  as any set change (not incremental events), so editing/deleting an old workout can't leave a stale
+  PR. One PR per kind per workout (old → new), first workout = baseline. Storage now depends on
+  WillToTrackAlgorithms for this. Swift-only rules (app data only), like the muscle map.
+- 2026-12-21 — Bodyweight trophies use my current bodyweight (Settings ▸ Profile, or Apple Health's
+  latest body mass) and the heaviest actual set, not e1RM; lifts = a fixed list of barbell library
+  exercises.

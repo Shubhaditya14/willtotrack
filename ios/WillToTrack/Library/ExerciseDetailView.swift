@@ -12,6 +12,8 @@ struct ExerciseDetailView: View {
                     .frame(maxWidth: .infinity)
             }
 
+            ExerciseProgressSections(exercise: exercise)
+
             Section("Muscles") {
                 LabeledContent("Primary", value: names(exercise.primaryMuscles))
                 if !exercise.secondaryMuscles.isEmpty {

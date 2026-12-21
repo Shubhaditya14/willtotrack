@@ -40,6 +40,15 @@ workout or routine. A "Resume workout" banner shows on every tab while a workout
 - Precise set **start/end timestamps** (needed for per-set HR metrics).
 - Auto rest timer, routines/templates pre-filled from last session.
 - History: PRs, estimated 1RM, volume per exercise, weekly sets per muscle, muscle heatmap.
+- **PRs and trophies (built 2026-12-21, ALGORITHMS §9b/§9c):** heaviest, e1RM, most reps at a
+  weight, set volume, longest hold, session volume — trophy badge + haptic on the set live, a
+  "🏆 N personal records" card (old → new) on the summary and on past workouts; warm-ups never
+  count, first workout = baseline. Strength ▸ Trophies: earned + next up with progress (workouts,
+  weekly streaks, lifetime volume, bodyweight ratios — bodyweight in Settings ▸ Profile).
+- **History editing and exercise detail (built 2026-12-21):** past workout ▸ Edit (type, kg, reps,
+  seconds, RPE, add/delete sets, remove exercise; PRs/trophies/set cost recompute) and Delete
+  workout. Exercise screen: my records table, progress chart (e1RM / top set / volume or longest
+  hold, PR days in yellow), full history with links to each workout.
 - Progression hints (rule-based, from ALGORITHMS.md).
 - Session RPE (CR-10) prompt ~30 min after each workout (notification), in-app fallback if missed.
 
