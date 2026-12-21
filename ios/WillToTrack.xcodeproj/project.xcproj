@@ -18,8 +18,21 @@
   ],
   "files": [
     { "kind": "folder", "path": "WillToTrack", "target-membership": [ "WillToTrack" ] },
-    { "kind": "folder", "path": "WillToTrackWatch", "target-membership": [ "WillToTrackWatch" ] },
     {
+      "kind": "folder",
+      "path": "WillToTrackWatch",
+      "target-membership": [
+        "WillToTrackWatch",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WillToTrackWatch",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
       "kind": "folder",
       "path": "WillToTrackWidgets",
       "target-membership": [
@@ -191,6 +204,7 @@
         "DEVELOPMENT_TEAM": "QYYPZA4GY7",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "WillToTrackWatch/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "WillToTrackWatch",
         "INFOPLIST_KEY_NSHealthShareUsageDescription": "WillToTrack reads your health data on this device only. Nothing is sent anywhere.",
         "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "WillToTrack saves workouts you log to Apple Health on this device only. Nothing is sent anywhere.",
