@@ -337,6 +337,38 @@ public enum ExportRegistry {
             from: "FROM workout_load", dateFilter: ("date", true), orderBy: "start",
             table: "workout_load", isComputed: true),
         ExportDatasetSpec(
+            id: "personal_record", title: "Personal records", description: "PRs per exercise (ALGORITHMS §9b): a session's best that beat everything before it. Recomputed from the sets after every change.",
+            group: .computed,
+            columns: [
+                ExportColumn("id", .text, "session|exercise|kind|weight."),
+                ExportColumn("exercise_id", .text, "Exercise."),
+                ExportColumn("session_id", .text, "Workout where it happened."),
+                ExportColumn("set_id", .text, "The set that achieved it."),
+                ExportColumn("kind", .text, "heaviest_weight, e1rm, reps_at_weight, set_volume, longest_hold or session_volume."),
+                ExportColumn("weight_kg", .real, unit: "kg", "reps_at_weight: the weight."),
+                ExportColumn("value", .real, unit: "kg / reps / s", "New best (kg, kg (e1RM, Epley), reps, kg × reps or seconds by kind)."),
+                ExportColumn("previous_value", .real, unit: "kg / reps / s", "Best before this workout."),
+                timestamp("achieved_at", "When the set was completed."),
+                ExportColumn("algo_version", .integer, "Algorithm version."),
+            ],
+            from: "FROM personal_record", dateFilter: ("achieved_at", false), orderBy: "achieved_at",
+            table: "personal_record", isComputed: true),
+        ExportDatasetSpec(
+            id: "award", title: "Trophies", description: "Milestones reached (ALGORITHMS §9c [OUR DESIGN]).",
+            group: .computed,
+            columns: [
+                ExportColumn("id", .text, "Trophy id, e.g. sessions_10, streak_4, volume_100000, bw_bench_1.0."),
+                ExportColumn("kind", .text, "first_workout, sessions, streak, volume or bodyweight."),
+                ExportColumn("title", .text, "Name shown."),
+                ExportColumn("detail", .text, "What it takes."),
+                ExportColumn("value", .real, "Count, kg or × bodyweight when reached."),
+                timestamp("achieved_at", "When it was reached."),
+                ExportColumn("session_id", .text, "Workout that reached it."),
+                ExportColumn("algo_version", .integer, "Algorithm version."),
+            ],
+            from: "FROM award", dateFilter: ("achieved_at", false), orderBy: "achieved_at",
+            table: "award", isComputed: true),
+        ExportDatasetSpec(
             id: "cardio_session", title: "Cardio workouts", description: "Analysis of each Apple Health cardio workout (Phase 7, ALGORITHMS §11). Display-only: strain comes from workout_load.",
             group: .computed,
             columns: [

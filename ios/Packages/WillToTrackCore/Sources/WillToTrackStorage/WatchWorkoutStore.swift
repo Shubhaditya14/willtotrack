@@ -59,8 +59,11 @@ extension AppDatabase {
                                              arguments: [id]), stored >= payload.revision {
                 return .ignored
             }
+            let before = try Self.exerciseIDs(inSession: id, db)
             if payload.discarded {
                 try WorkoutSession.deleteOne(db, key: id)   // cascades to its rows and the sync row
+                try Self.refreshRecords(exerciseIDs: before, db)
+                try Self.refreshAwards(db)
                 return .discarded
             }
             var session = payload.session
@@ -81,6 +84,8 @@ extension AppDatabase {
                 INSERT INTO watch_workout_sync (session_id, revision, received_at) VALUES (?, ?, ?)
                 ON CONFLICT(session_id) DO UPDATE SET revision = excluded.revision, received_at = excluded.received_at
                 """, arguments: [id, payload.revision, now])
+            try Self.refreshRecords(exerciseIDs: before + exercises.map(\.exerciseID), db)
+            if session.endedAt != nil { try Self.refreshAwards(db) }
             return .applied(finished: session.endedAt != nil)
         }
     }

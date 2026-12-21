@@ -238,6 +238,34 @@ weak for individuals, especially with an age-predicted HRmax).
   Week = Monday–Sunday local. Swift-only for now: it counts app-logged sets (nothing in the Health
   export to prototype on); port to Python with fixtures if it becomes an input to another metric.
 - Progression hint `[OUR DESIGN]` `[DRAFT]`: double progression (rep range → add load) using RPE/RIR.
+- e1RM Epley/Brzycki ported to Swift (`StrengthMetrics`, 2026-12-21) — matches `strength.json`.
+
+## 9b. Personal records  `[OUR DESIGN]` `[SWIFT DONE]` (`WillToTrackAlgorithms/PersonalRecords`)
+
+No published method — counting rules over my own logged sets (app data only, nothing in the
+Health export to prototype on, so Swift-only like the muscle map; unit-tested).
+- Kinds per exercise: **heaviest weight** (reps ≥ 1; assisted: least assistance), **best e1RM**
+  (Epley, reps ≤ 10, §9), **most reps at a weight** (per weight, 0.01 kg), **best set volume**
+  (kg × reps), **longest hold** (timed exercises), **best session volume** (Σ kg × reps of the
+  exercise's working sets in one workout). Bodyweight sets (0 kg) only have "most reps".
+- A PR = a workout's best for a kind is **strictly greater** than the best of all **earlier**
+  workouts. One PR per kind (per weight for reps) per workout: old → new.
+- **Warm-ups never count.** The **first workout** with an exercise is a baseline (no PRs); a kind
+  with no earlier value is a baseline for that kind (e.g. reps at a weight never done before).
+- Only sets logged under the exercise's current tracking type count.
+- Recomputed from the whole history on every set change (complete, edit, delete, finish, Watch
+  sync, deleting a workout) — editing an old workout fixes every PR after it.
+
+## 9c. Trophies  `[OUR DESIGN]` `[SWIFT DONE]` (`WillToTrackAlgorithms/Milestones`)
+
+Motivational milestones, not science; no strength standard is implied.
+- First workout; 10 / 50 / 100 / 250 / 500 workouts (finished).
+- Weekly streak 4 / 8 / 12 / 26 / 52: consecutive Monday-start weeks with ≥ 1 finished workout.
+- Lifetime volume 10 t / 50 t / 100 t / 250 t / 500 t / 1 000 t (kg × reps of working sets).
+- Bodyweight ratios (only if I enter bodyweight; uses the current value): heaviest **actual** set
+  (≥ 1 rep, not e1RM) ≥ ratio × bodyweight — bench 1 / 1.25 / 1.5×, squat 1.5 / 2×, deadlift 2 /
+  2.5×, overhead press 0.75 / 1×. Lifts = a fixed list of barbell library exercises
+  (`Milestones.Lift.names`).
 
 ## 10. Journal insights  `[OUR DESIGN, standard stats]` `[PYTHON DONE]` (`metrics/journal.py`, fixtures `journal.json`) — Swift `WillToTrackAlgorithms/JournalStats` matches the fixtures
 

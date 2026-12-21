@@ -101,6 +101,8 @@ extension AppDatabase {
             session.sessionRPE = sessionRPE
             session.restEndsAt = nil
             try session.update(db)
+            try Self.refreshRecords(exerciseIDs: Self.exerciseIDs(inSession: sessionID, db), db)
+            try Self.refreshAwards(db)
             let sets = try SetLog.filter(Column("session_id") == sessionID).fetchAll(db)
             return WorkoutSummary(start: session.startedAt, end: date, sets: sets)
         }
@@ -108,7 +110,17 @@ extension AppDatabase {
 
     /// Deletes the workout and all its sets.
     public func discardWorkout(sessionID: String) async throws {
-        _ = try await writer.write { db in try WorkoutSession.deleteOne(db, key: sessionID) }
+        try await deleteSession(id: sessionID)
+    }
+
+    /// Deletes a workout (in progress or from history) and recomputes PRs and trophies.
+    public func deleteSession(id: String) async throws {
+        try await writer.write { db in
+            let exercises = try Self.exerciseIDs(inSession: id, db)
+            try WorkoutSession.deleteOne(db, key: id)
+            try Self.refreshRecords(exerciseIDs: exercises, db)
+            try Self.refreshAwards(db)
+        }
     }
 
     /// Foster CR-10 session RPE, e.g. rated ~30 min after finishing.
@@ -162,6 +174,8 @@ extension AppDatabase {
             guard let item = try SessionExercise.fetchOne(db, key: sessionExerciseID) else { return }
             try item.delete(db)
             try Self.renumberExercises(item.sessionID, db)
+            try Self.refreshRecords(exerciseIDs: [item.exerciseID], db)
+            try Self.refreshAwards(db)
         }
     }
 
@@ -218,6 +232,7 @@ extension AppDatabase {
         try await writer.write { db in
             try set.update(db, columns: [SetLog.CodingKeys.setType, .reps, .weightKg,
                                          .durationSeconds, .rpe, .rir, .notes].map(\.rawValue))
+            try Self.refreshAfterSetChange(exerciseID: set.exerciseID, sessionID: set.sessionID, db)
         }
     }
 
@@ -229,6 +244,7 @@ extension AppDatabase {
                 try db.execute(sql: "UPDATE set_log SET position = ? WHERE id = ?",
                                arguments: [index, other.id])
             }
+            try Self.refreshAfterSetChange(exerciseID: set.exerciseID, sessionID: set.sessionID, db)
         }
     }
 
@@ -250,6 +266,7 @@ extension AppDatabase {
             else { throw WorkoutError.notFound }
             set.endedAt = date
             try set.update(db)
+            try Self.refreshRecords(exerciseIDs: [set.exerciseID], db)   // live PR badge
             let routineRest = try session.routineID.flatMap {
                 try Int.fetchOne(db, sql: "SELECT rest_seconds FROM routine WHERE id = ?", arguments: [$0])
             }
@@ -265,6 +282,24 @@ extension AppDatabase {
     public func uncompleteSet(id: String) async throws {
         try await writer.write { db in
             try db.execute(sql: "UPDATE set_log SET ended_at = NULL WHERE id = ?", arguments: [id])
+            if let set = try SetLog.fetchOne(db, key: id) {
+                try Self.refreshAfterSetChange(exerciseID: set.exerciseID, sessionID: set.sessionID, db)
+            }
+        }
+    }
+
+    /// Editing a past workout: one more completed set, a copy of the exercise's last set.
+    public func addCompletedSet(to sessionExerciseID: String) async throws {
+        try await writer.write { db in
+            guard let item = try SessionExercise.fetchOne(db, key: sessionExerciseID),
+                  let session = try WorkoutSession.fetchOne(db, key: item.sessionID) else { throw WorkoutError.notFound }
+            let sets = try Self.sets(of: item.id, db)
+            let last = sets.last
+            let end = (last?.endedAt ?? session.endedAt ?? session.startedAt).addingTimeInterval(1)
+            try SetLog(sessionID: item.sessionID, sessionExerciseID: item.id, exerciseID: item.exerciseID,
+                       position: (last?.position ?? -1) + 1, setType: last?.setType == .warmup ? .working : (last?.setType ?? .working),
+                       reps: last?.reps, weightKg: last?.weightKg, durationSeconds: last?.durationSeconds, endedAt: end).insert(db)
+            try Self.refreshAfterSetChange(exerciseID: item.exerciseID, sessionID: item.sessionID, db)
         }
     }
 
@@ -312,6 +347,14 @@ extension AppDatabase {
     }
 
     // MARK: Helpers
+
+    /// PRs for the exercise; trophies too if the workout is finished (they count finished ones).
+    static func refreshAfterSetChange(exerciseID: String, sessionID: String, _ db: Database) throws {
+        try refreshRecords(exerciseIDs: [exerciseID], db)
+        if try Bool.fetchOne(db, sql: "SELECT ended_at IS NOT NULL FROM workout_session WHERE id = ?", arguments: [sessionID]) == true {
+            try refreshAwards(db)
+        }
+    }
 
     /// The iPhone's in-progress workout (a Watch workout in progress is the Watch's).
     static func activeSession(_ db: Database) throws -> WorkoutSession? {

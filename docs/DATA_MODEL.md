@@ -243,6 +243,15 @@ pull-to-refresh. No background delivery yet.
 - Routines go to the Watch as `WatchRoutine` (exercises with sets pre-filled by the same rule as
   "Start routine": last time's warm-ups + target working sets copied from last time).
 
+`v11_records` (Phase 2 E): derived tables, rebuilt from history in the migration and after every
+set change (same transaction):
+- `personal_record` (id = session|exercise|kind|weight, exercise_id → cascade, session_id →
+  cascade, set_id → set null, kind, weight_kg (reps_at_weight), value, previous_value,
+  achieved_at, algo_version).
+- `award` (id e.g. `sessions_10`, kind, title, detail, value, achieved_at, session_id → set null,
+  algo_version). Bodyweight for ratio trophies: app_meta `profile_body_weight_kg`.
+- Storage now depends on WillToTrackAlgorithms (PR / trophy rules run inside the write).
+
 ## Widget snapshot — JSON file in App Group (not SQLite)
 `widget_snapshot.json` (`WidgetSnapshot`, version 2) — widgets read only this file. Built from the
 database by `AppDatabase.buildWidgetSnapshot` and rewritten by the app's `WidgetPublisher` whenever

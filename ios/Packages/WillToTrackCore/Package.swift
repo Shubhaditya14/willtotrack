@@ -20,7 +20,8 @@ let package = Package(
         .target(name: "WillToTrackAlgorithms"),
         .target(
             name: "WillToTrackStorage",
-            dependencies: ["WillToTrackModels", .product(name: "GRDB", package: "GRDB.swift")]
+            // Algorithms: PRs and trophies are recomputed inside the same write as the set change.
+            dependencies: ["WillToTrackModels", "WillToTrackAlgorithms", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .testTarget(name: "WillToTrackAlgorithmsTests", dependencies: ["WillToTrackAlgorithms"]),
         .testTarget(

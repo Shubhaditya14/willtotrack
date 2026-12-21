@@ -456,6 +456,32 @@ public struct AppDatabase: Sendable {
                 t.column("received_at", .datetime).notNull()
             }
         }
+        // Phase 2 E: PRs and trophies (derived; rebuilt from history here and after every change).
+        migrator.registerMigration("v11_records") { db in
+            try db.create(table: "personal_record") { t in
+                t.primaryKey("id", .text)                 // session|exercise|kind|weight
+                t.column("exercise_id", .text).notNull().indexed().references("exercise", onDelete: .cascade)
+                t.column("session_id", .text).notNull().indexed().references("workout_session", onDelete: .cascade)
+                t.column("set_id", .text).references("set_log", onDelete: .setNull)
+                t.column("kind", .text).notNull()
+                t.column("weight_kg", .double)
+                t.column("value", .double).notNull()
+                t.column("previous_value", .double).notNull()
+                t.column("achieved_at", .datetime).notNull()
+                t.column("algo_version", .integer).notNull()
+            }
+            try db.create(table: "award") { t in
+                t.primaryKey("id", .text)                 // e.g. sessions_10, bw_bench_1.0
+                t.column("kind", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("detail", .text).notNull()
+                t.column("value", .double).notNull()
+                t.column("achieved_at", .datetime).notNull()
+                t.column("session_id", .text).references("workout_session", onDelete: .setNull)
+                t.column("algo_version", .integer).notNull()
+            }
+            try AppDatabase.rebuildRecords(db)
+        }
         return migrator
     }
 }
