@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var datasetVersion: String?
     @State private var sex: String?
     @State private var birthDay: String?
+    @State private var bodyweight: Double?
 
     var body: some View {
         NavigationStack {
@@ -42,8 +43,22 @@ struct SettingsView: View {
                     } else {
                         Button("Add date of birth") { setBirthDay("2000-01-01") }
                     }
+                    LabeledContent("Bodyweight") {
+                        TextField("kg", value: Binding(
+                            get: { bodyweight },
+                            set: { value in
+                                bodyweight = value.flatMap { $0 > 0 ? $0 : nil }
+                                Task { try? await app.database.setBodyweightKg(bodyweight) }
+                            }), format: .number.precision(.fractionLength(0...1)))
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
                     Button("Fill from Apple Health") {
                         Task {
+                            if let kg = try? await app.health.latestBodyMassKg() {
+                                bodyweight = (kg * 10).rounded() / 10
+                                try? await app.database.setBodyweightKg(bodyweight)
+                            }
                             let profile = await app.health.profile()
                             if let value = profile.sex {
                                 sex = value
@@ -58,7 +73,8 @@ struct SettingsView: View {
                     Text("Profile")
                 } footer: {
                     Text("Stays on this iPhone. Sex selects the Banister TRIMP constants; age gives the "
-                         + "Tanaka HRmax fallback until your Watch has recorded a hard effort.")
+                         + "Tanaka HRmax fallback until your Watch has recorded a hard effort; bodyweight unlocks "
+                         + "the bodyweight trophies.")
                 }
                 Section("Cardio") {
                     NavigationLink {
@@ -89,6 +105,7 @@ struct SettingsView: View {
             .task {
                 sex = try? await app.database.profileValue("sex")
                 birthDay = try? await app.database.profileValue("birth_date")
+                bodyweight = try? await app.database.bodyweightKg()
             }
             .task(id: app.seedStatus) {
                 exerciseCount = try? await app.database.exerciseCount()

@@ -76,6 +76,13 @@ struct StrengthView: View {
                 Section("This week") {
                     WeeklyMuscleCard()
                 }
+                Section {
+                    NavigationLink {
+                        TrophiesView()
+                    } label: {
+                        Label("Trophies", systemImage: "trophy.fill")
+                    }
+                }
                 Section("Recent workouts") {
                     if recent.isEmpty {
                         Text("Finished workouts show up here.")

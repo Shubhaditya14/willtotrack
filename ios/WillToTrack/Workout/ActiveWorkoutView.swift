@@ -10,6 +10,8 @@ struct ActiveWorkoutView: View {
     @State private var confirmDiscard = false
     @State private var finished: FinishedWorkout?
     @State private var detailExercise: Exercise?
+    /// Sets that hold a PR in this workout (live).
+    @State private var prSetIDs: Set<String> = []
 
     private var workout: WorkoutModel { app.workout }
 
@@ -38,7 +40,7 @@ struct ActiveWorkoutView: View {
             ForEach(Array(active.entries.enumerated()), id: \.element.id) { index, entry in
                 ExerciseSection(entry: entry, isFirst: index == 0,
                                 isLast: index == active.entries.count - 1,
-                                defaultRest: workout.defaultRest, workout: workout,
+                                defaultRest: workout.defaultRest, workout: workout, prSetIDs: prSetIDs,
                                 showDetail: { detailExercise = entry.exercise })
             }
             Section {
@@ -56,6 +58,14 @@ struct ActiveWorkoutView: View {
         }
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
+        .task(id: active.session.id) {
+            do {
+                for try await records in app.database.observeRecords(sessionID: active.session.id) {
+                    prSetIDs = Set(records.compactMap(\.setID))
+                }
+            } catch {}
+        }
+        .sensoryFeedback(.success, trigger: prSetIDs) { old, new in !new.isSubset(of: old) }   // a new PR
         .safeAreaInset(edge: .bottom) {
             if let end = active.session.restEndsAt, end > .now {
                 RestTimerBar(endsAt: end, total: workout.restTotal, workout: workout)
@@ -154,6 +164,7 @@ private struct ExerciseSection: View {
     let isLast: Bool
     let defaultRest: Int
     let workout: WorkoutModel
+    let prSetIDs: Set<String>
     let showDetail: () -> Void
 
     var body: some View {
@@ -167,7 +178,7 @@ private struct ExerciseSection: View {
                        targetHint: set.setType == .warmup ? nil : RoutineTarget.placeholder(
                            repMin: entry.item.targetRepMin, repMax: entry.item.targetRepMax,
                            holdSeconds: entry.item.targetHoldSeconds, tracking: entry.item.tracking),
-                       workout: workout)
+                       workout: workout, isPR: prSetIDs.contains(set.id))
                     .listRowBackground(set.isCompleted ? Color.green.opacity(0.14) : nil)
                     .swipeActions(edge: .trailing) {
                         Button("Delete", systemImage: "trash", role: .destructive) {
@@ -377,6 +388,7 @@ struct WorkoutSummaryView: View {
     @State private var showSaveAs = false
     @State private var newRoutineName = ""
     @State private var routineMessage: String?
+    @State private var records: [RecordLine] = []
 
     var body: some View {
         List {
@@ -395,6 +407,9 @@ struct WorkoutSummaryView: View {
                 LabeledContent("Volume", value: WorkoutFormat.volume(finished.summary.volumeKg))
                 LabeledContent("Sets", value: "\(finished.summary.completedSets)")
                 LabeledContent("Exercises", value: "\(finished.summary.exerciseCount)")
+            }
+            if !records.isEmpty {
+                RecordsSection(title: "🏆 \(records.count) personal record\(records.count == 1 ? "" : "s")", records: records)
             }
             if let detail {
                 WorkoutMuscleSection(workout: detail)
@@ -455,6 +470,7 @@ struct WorkoutSummaryView: View {
 
     private func load() async {
         detail = try? await app.database.workout(sessionID: finished.sessionID)
+        records = (try? await app.database.records(sessionID: finished.sessionID)) ?? []
         if let id = detail?.session.routineID {
             routineName = try? await app.database.routine(id: id)?.routine.name
         }

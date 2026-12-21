@@ -264,6 +264,8 @@ public protocol HealthDataSource: Sendable {
     func vo2MaxSamples(from start: Date) async throws -> [HealthSample]
     /// Pauses, distance samples, plan and Cardio Recovery of one workout (cardio analysis).
     func workoutDetail(uuid: String) async throws -> HealthWorkoutDetail?
+    /// Latest body mass in kg (bodyweight trophies).
+    func latestBodyMassKg() async throws -> Double?
 }
 
 /// Realistic sample values for SwiftUI previews and tests.
@@ -368,6 +370,8 @@ public struct FakeHealthDataSource: HealthDataSource {
             pauses: [pause], distance: distance, totalDistanceM: distance.reduce(0) { $0 + $1.meters },
             plan: plan, planID: nil, planName: "Norwegian 4×4", appleHRR60: 31)
     }
+
+    public func latestBodyMassKg() async throws -> Double? { hasData ? 78 : nil }
 
     public func vo2MaxSamples(from start: Date) async throws -> [HealthSample] {
         guard hasData else { return [] }

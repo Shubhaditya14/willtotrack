@@ -44,6 +44,8 @@ struct SetRow: View {
     /// Routine target shown in an empty reps/seconds box ("8–12").
     var targetHint: String? = nil
     let workout: WorkoutModel
+    /// This set holds a PR set in this workout (trophy badge).
+    var isPR = false
 
     @State private var weight = ""
     @State private var reps = ""
@@ -57,6 +59,12 @@ struct SetRow: View {
     var body: some View {
         HStack(spacing: 6) {
             typeMenu.frame(width: SetColumns.set)
+                .overlay(alignment: .topTrailing) {
+                    if isPR {
+                        Image(systemName: "trophy.fill").font(.system(size: 9)).foregroundStyle(.yellow)
+                            .offset(x: 4, y: -4).accessibilityLabel("Personal record")
+                    }
+                }
             Text(WorkoutFormat.previous(previous, tracking: tracking))
                 .font(.caption)
                 .foregroundStyle(.secondary)

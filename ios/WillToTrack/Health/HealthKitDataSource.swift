@@ -49,6 +49,10 @@ nonisolated struct HealthKitDataSource: HealthDataSource {
         try await latest(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), label: "ms")
     }
 
+    func latestBodyMassKg() async throws -> Double? {
+        try await latest(.bodyMass, unit: .gramUnit(with: .kilo), label: "kg")?.value
+    }
+
     func latestVO2Max() async throws -> HealthSample? {
         try await latest(.vo2Max, unit: HKUnit(from: "ml/kg*min"), label: "mL/kg/min")
     }
