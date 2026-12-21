@@ -13,11 +13,17 @@ struct ExplainSheet: View {
     let topic: ExplainTopic
     let day: DailyMetrics?
     let loads: [WorkoutLoad]
+    /// Up to 90 days ending on the day shown (charts).
+    var history: [DailyMetrics] = []
+    var vo2: [HealthSample] = []
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
+                if hasChart {
+                    Section { chart.padding(.vertical, Theme.Space.s) }
+                }
                 Section("Today's inputs") {
                     ForEach(inputs, id: \.0) { LabeledContent($0.0, value: $0.1) }
                     if inputs.isEmpty { Text("No data for this day.").foregroundStyle(.secondary) }
@@ -35,6 +41,27 @@ struct ExplainSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private var hasChart: Bool {
+        switch topic {
+        case .hrv: history.contains { $0.hrvLn != nil }
+        case .rhr: history.contains { $0.rhr != nil }
+        case .load: !history.isEmpty
+        case .vo2: vo2.count > 1
+        default: false
+        }
+    }
+
+    @ViewBuilder
+    private var chart: some View {
+        switch topic {
+        case .hrv: HRVBandChart(days: Array(history.suffix(60)))
+        case .rhr: RHRChart(days: Array(history.suffix(60)))
+        case .load: LoadChart(days: history)
+        case .vo2: VO2Chart(samples: vo2)
+        default: EmptyView()
         }
     }
 
@@ -79,7 +106,7 @@ struct ExplainSheet: View {
             return [("Asleep", f(d.sleepMinutes.map { $0 / 60 }, 1, " h")), ("Need", f(d.sleepNeed.map { $0 / 60 }, 1, " h")),
                     ("Sleep score", f(d.sleepScore, 0, "%"))]
         case .hrv:
-            return [("Last night (mean ln SDNN)", f(d.hrvLn.map(exp), 0, " ms")), ("7-day mean", f(d.hrvRolling.map(exp), 0, " ms")),
+            return [("Last night", f(d.hrvLn.map(exp), 0, " ms")), ("7-day average", f(d.hrvRolling.map(exp), 0, " ms")),
                     ("Normal range", "\(f(d.hrvLower.map(exp), 0)) – \(f(d.hrvUpper.map(exp), 0)) ms")]
         case .rhr:
             return [("Today", f(d.rhr, 0, " bpm")), ("Baseline (60 days)", f(d.rhrBaseline, 1, " bpm")),

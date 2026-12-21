@@ -164,6 +164,30 @@ public struct WorkoutLoad: Codable, Hashable, Identifiable, Sendable {
 
 /// The one-line Today status (ALGORITHMS.md §4b display rules) — plain rules, no AI.
 public enum TodayStatus {
+    /// The same rules as `line`, split for display: the advice as a headline, the facts below it.
+    public static func parts(_ day: DailyMetrics) -> (headline: String, detail: String?) {
+        let facts = factList(day)
+        func sentence(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() + "." }
+        guard let recovery = day.recovery else {
+            return ("Recovery is calibrating", facts.isEmpty ? "Keep wearing your Watch to sleep." : sentence(facts.joined(separator: ", ")))
+        }
+        let advice = recovery < 34 ? "take it easier today"
+            : recovery < 67 ? "train as planned, keep intensity in check" : "good day to push"
+        return (sentence(advice), facts.isEmpty ? nil : sentence(facts.joined(separator: ", ")))
+    }
+
+    static func factList(_ day: DailyMetrics) -> [String] {
+        var parts: [String] = []
+        if day.hrvFlag < 0 { parts.append("HRV below your normal range") }
+        if day.hrvFlag > 0 { parts.append("HRV above your normal range") }
+        if let rhr = day.rhr, let base = day.rhrBaseline, abs(rhr - base) >= 3 {
+            let delta = Int((rhr - base).rounded())
+            parts.append("RHR \(delta > 0 ? "+" : "−")\(abs(delta)) bpm")
+        }
+        if let sleep = day.sleepScore, sleep < 85 { parts.append("short on sleep") }
+        return parts
+    }
+
     public static func line(_ day: DailyMetrics) -> String {
         var parts: [String] = []
         if day.hrvFlag < 0 { parts.append("HRV below your normal range") }

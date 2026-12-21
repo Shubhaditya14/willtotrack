@@ -29,3 +29,12 @@ private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
     day = DailyMetrics(date: "d", hrvFlag: 1, recovery: 50)
     #expect(TodayStatus.line(day) == "HRV above your normal range — train as planned, keep intensity in check.")
 }
+
+@Test func statusPartsSplitAdviceFromFacts() {
+    let low = TodayStatus.parts(DailyMetrics(date: "d", rhr: 58, rhrBaseline: 54, hrvFlag: -1, recovery: 28, sleepScore: 80))
+    #expect(low.headline == "Take it easier today." && low.detail == "HRV below your normal range, RHR +4 bpm, short on sleep.")
+    let good = TodayStatus.parts(DailyMetrics(date: "d", recovery: 81, sleepScore: 101))
+    #expect(good.headline == "Good day to push." && good.detail == nil)
+    #expect(TodayStatus.parts(DailyMetrics(date: "d")).headline == "Recovery is calibrating")
+}
+
