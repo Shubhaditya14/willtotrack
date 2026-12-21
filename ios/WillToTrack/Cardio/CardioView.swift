@@ -26,10 +26,14 @@ struct CardioView: View {
                     }
                     ForEach(templates) { t in
                         NavigationLink(value: t.id) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Label(t.name, systemImage: t.plan.activity.systemImage).font(.headline)
-                                Text(CardioFormat.summary(t.plan)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            HStack(spacing: Theme.Space.m) {
+                                SymbolBadge(systemName: t.plan.activity.systemImage, tint: Theme.Palette.cardio, size: 36)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(t.name).font(.headline)
+                                    Text(CardioFormat.summary(t.plan)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                }
                             }
+                            .padding(.vertical, 2)
                         }
                     }
                     .onDelete { offsets in
@@ -75,7 +79,7 @@ struct ZonesSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Heart rate zones", systemImage: "heart.fill").font(.headline)
+            CardHeader(title: "Heart rate zones", systemName: "heart.fill", tint: .red)
             if let zones {
                 HStack(spacing: 4) {
                     ForEach(1...5, id: \.self) { z in
