@@ -199,6 +199,10 @@ struct SessionDetailView: View {
     @Environment(AppModel.self) private var app
     @State private var workout: ActiveWorkout?
     @State private var cardio = CardioCostModel()
+    @State private var records: [RecordLine] = []
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
@@ -219,6 +223,9 @@ struct SessionDetailView: View {
                         }
                     }
                 }
+                if !records.isEmpty {
+                    RecordsSection(title: "Personal records", records: records)
+                }
                 CardioCostSection(workout: workout, model: cardio) {
                     Task { await cardio.load(app: app, workout: workout, recompute: true) }
                 }
@@ -231,6 +238,12 @@ struct SessionDetailView: View {
                                 Text(numbers[index])
                                     .font(.subheadline.weight(.semibold))
                                     .frame(width: 28)
+                                    .overlay(alignment: .topTrailing) {
+                                        if prSetIDs.contains(set.id) {
+                                            Image(systemName: "trophy.fill").font(.system(size: 9)).foregroundStyle(.yellow)
+                                                .offset(x: 2, y: -4)
+                                        }
+                                    }
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(WorkoutFormat.set(weightKg: set.weightKg, reps: set.reps,
                                                            durationSeconds: set.durationSeconds,
@@ -243,17 +256,46 @@ struct SessionDetailView: View {
                         }
                     }
                 }
+                Section {
+                    Button("Delete workout", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                } footer: {
+                    Text(workout.session.source == .watch ? "Logged on Apple Watch." : "")
+                }
             } else {
                 ProgressView()
             }
         }
         .navigationTitle(workout?.session.name ?? "Workout")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if workout?.session.endedAt != nil { Button("Edit") { editing = true } }
+        }
+        .sheet(isPresented: $editing) {
+            SessionEditView(sessionID: sessionID) {
+                // Sets changed: reload, and recompute set cost (keyed by set) from Watch HR.
+                Task {
+                    await load()
+                    if let workout { await cardio.load(app: app, workout: workout, recompute: true) }
+                }
+            }
+        }
+        .confirmationDialog("Delete this workout? Its sets, PRs and set cost go too.", isPresented: $confirmDelete,
+                            titleVisibility: .visible) {
+            Button("Delete workout", role: .destructive) {
+                Task {
+                    try? await app.database.deleteSession(id: sessionID)
+                    dismiss()
+                }
+            }
+        }
         .task { await load() }
     }
 
+    private var prSetIDs: Set<String> { Set(records.compactMap(\.record.setID)) }
+
     private func load() async {
         workout = try? await app.database.workout(sessionID: sessionID)
+        records = (try? await app.database.records(sessionID: sessionID)) ?? []
         if let workout { await cardio.load(app: app, workout: workout) }
     }
 
