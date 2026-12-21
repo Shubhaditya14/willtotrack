@@ -166,6 +166,9 @@ enum RestNotifications {
     static let restID = "rest-timer"
 
     static func requestPermission() async {
+        #if DEBUG
+        if DemoMode.isOn { return }   // screenshots: no system prompt
+        #endif
         _ = try? await UNUserNotificationCenter.current()
             .requestAuthorization(options: [.alert, .sound])
     }

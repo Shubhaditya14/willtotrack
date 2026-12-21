@@ -3,40 +3,35 @@ import UserNotifications
 import WillToTrackModels
 import WillToTrackStorage
 
-/// Strength tab home: start (or resume) a workout, browse exercises, recent workouts.
-/// Routines are added in the next step.
+/// Strength tab: resume or start the next routine, exercises and trophies, my routines, this
+/// week's muscles, recent workouts (with PR counts).
 struct StrengthView: View {
     @Environment(AppModel.self) private var app
     @State private var exerciseCount: Int?
     @State private var recent: [SessionListItem] = []
     @State private var routines: [RoutineSummary] = []
+    @State private var prCounts: [String: Int] = [:]
+    @State private var trophyCount = 0
+    @State private var next: WidgetSnapshot.RoutineHint?
     @State private var showNewRoutine = false
     @State private var routineToDelete: RoutineSummary?
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    startButton
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
+                Section { hero }
                 Section {
                     NavigationLink {
                         ExerciseLibraryView()
                     } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Exercises")
-                                if let exerciseCount {
-                                    Text("\(exerciseCount.formatted()) in the library")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        } icon: {
-                            Image(systemName: "list.bullet.rectangle")
-                        }
+                        IconLabel(title: "Exercises", systemName: "dumbbell.fill", tint: Theme.Palette.strength,
+                                  subtitle: exerciseCount.map { "\($0.formatted()) in the library" })
+                    }
+                    NavigationLink {
+                        TrophiesView()
+                    } label: {
+                        IconLabel(title: "Trophies", systemName: "trophy.fill", tint: .yellow,
+                                  subtitle: trophyCount == 0 ? "Earn your first by finishing a workout" : "\(trophyCount) earned")
                     }
                 }
                 Section {
@@ -64,7 +59,8 @@ struct StrengthView: View {
                     Button {
                         showNewRoutine = true
                     } label: {
-                        Label("New routine", systemImage: "plus.circle.fill")
+                        Label("New routine", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
                     }
                 } header: {
                     HStack {
@@ -76,13 +72,6 @@ struct StrengthView: View {
                 Section("This week") {
                     WeeklyMuscleCard()
                 }
-                Section {
-                    NavigationLink {
-                        TrophiesView()
-                    } label: {
-                        Label("Trophies", systemImage: "trophy.fill")
-                    }
-                }
                 Section("Recent workouts") {
                     if recent.isEmpty {
                         Text("Finished workouts show up here.")
@@ -92,7 +81,7 @@ struct StrengthView: View {
                         NavigationLink {
                             SessionDetailView(sessionID: item.id)
                         } label: {
-                            RecentWorkoutRow(item: item)
+                            RecentWorkoutRow(item: item, prs: prCounts[item.id] ?? 0)
                         }
                     }
                 }
@@ -115,7 +104,10 @@ struct StrengthView: View {
             }
             .task(id: app.activations) {
                 do {
-                    for try await items in app.database.observeRoutines() { routines = items }
+                    for try await items in app.database.observeRoutines() {
+                        routines = items
+                        next = try? await app.database.widgetSnapshot().routine
+                    }
                 } catch {}
             }
             .task(id: app.seedStatus) {
@@ -123,37 +115,100 @@ struct StrengthView: View {
             }
             .task(id: app.activations) {
                 do {
-                    for try await items in app.database.observeRecentSessions() { recent = items }
+                    for try await items in app.database.observeRecentSessions() {
+                        recent = items
+                        next = try? await app.database.widgetSnapshot().routine
+                    }
+                } catch {}
+            }
+            .task(id: app.activations) {
+                do {
+                    for try await counts in app.database.observeRecordCounts() { prCounts = counts }
+                } catch {}
+            }
+            .task(id: app.activations) {
+                do {
+                    for try await awards in app.database.observeAwards() { trophyCount = awards.count }
                 } catch {}
             }
         }
     }
 
+    /// Resume the workout in progress, or start the next routine in the rotation.
     @ViewBuilder
-    private var startButton: some View {
+    private var hero: some View {
         if let active = app.workout.active {
-            Button {
-                app.workout.isPresented = true
-            } label: {
-                VStack(spacing: 2) {
-                    Text("Resume workout").font(.headline)
-                    Text(active.session.startedAt, style: .timer).font(.caption).monospacedDigit()
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Eyebrow("Workout in progress", color: Theme.Palette.strength)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(active.session.name ?? "Workout").font(.title2.bold())
+                    Spacer()
+                    Text(active.session.startedAt, style: .timer)
+                        .font(.metric(20))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity)
+                Button {
+                    app.workout.isPresented = true
+                } label: {
+                    Label("Resume", systemImage: "play.fill").foregroundStyle(.white).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .tint(Theme.Palette.strength)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .padding(.vertical, Theme.Space.xs)
         } else {
-            Button {
-                Task { await app.workout.startEmptyWorkout() }
-            } label: {
-                Label("Start empty workout", systemImage: "play.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                if let next, let summary = routines.first(where: { $0.id == next.id }) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Eyebrow(next.doneToday ? "Done today" : "Up next", color: Theme.Palette.strength)
+                        Text(summary.routine.name).font(.title2.bold())
+                        Text(heroDetail(summary, next)).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: Theme.Space.s) {
+                        Button {
+                            Task { await app.workout.startRoutine(summary.id) }
+                        } label: {
+                            Label("Start", systemImage: "play.fill").foregroundStyle(.white).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(Theme.Palette.strength)
+                        Button {
+                            Task { await app.workout.startEmptyWorkout() }
+                        } label: {
+                            Text("Empty workout").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    .controlSize(.large)
+                } else {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Eyebrow("Ready when you are", color: Theme.Palette.strength)
+                        Text("Start a workout").font(.title2.bold())
+                        Text("Add exercises as you go, or make a routine below.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Button {
+                        Task { await app.workout.startEmptyWorkout() }
+                    } label: {
+                        Label("Start empty workout", systemImage: "play.fill").foregroundStyle(.white).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
+                    .tint(Theme.Palette.strength)
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .padding(.vertical, Theme.Space.xs)
         }
+    }
+
+    private func heroDetail(_ summary: RoutineSummary, _ hint: WidgetSnapshot.RoutineHint) -> String {
+        var parts = ["\(summary.exerciseNames.count) exercises", "\(summary.totalSets) sets"]
+        if let minute = hint.usualStartMinute, !hint.doneToday,
+           let time = Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now) {
+            parts.append("usually \(time.formatted(date: .omitted, time: .shortened))")
+        }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -161,34 +216,62 @@ private struct RoutineRow: View {
     let summary: RoutineSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(summary.routine.name).font(.headline)
-            Text("\(summary.exerciseNames.count) exercises · \(summary.totalSets) sets")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if !summary.exerciseNames.isEmpty {
-                Text(summary.exerciseNames.joined(separator: ", "))
+        HStack(spacing: Theme.Space.m) {
+            Text(String(summary.routine.name.prefix(1)).uppercased())
+                .font(.metric(17))
+                .foregroundStyle(Theme.Palette.strength)
+                .frame(width: 36, height: 36)
+                .background(Theme.Palette.strength.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary.routine.name).font(.headline)
+                Text(summary.exerciseNames.isEmpty ? "No exercises yet"
+                     : "\(summary.exerciseNames.count) exercises · \(summary.totalSets) sets · \(summary.exerciseNames.joined(separator: ", "))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
             }
         }
+        .padding(.vertical, 2)
     }
 }
 
 private struct RecentWorkoutRow: View {
     let item: SessionListItem
+    let prs: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(item.session.name ?? "Workout").font(.headline)
-            Text(item.session.startedAt.formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute()))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text("\(WorkoutFormat.duration(item.summary.duration)) · "
-                 + "\(WorkoutFormat.volume(item.summary.volumeKg)) · \(item.summary.completedSets) sets")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        HStack(spacing: Theme.Space.m) {
+            VStack(spacing: 0) {
+                Text(item.session.startedAt.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.Palette.strength)
+                Text(item.session.startedAt.formatted(.dateTime.day()))
+                    .font(.metric(20))
+            }
+            .frame(width: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(item.session.name ?? "Workout").font(.headline)
+                    if item.session.source == .watch {
+                        Image(systemName: "applewatch").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel("Logged on Apple Watch")
+                    }
+                }
+                Text("\(WorkoutFormat.duration(item.summary.duration)) · \(WorkoutFormat.volume(item.summary.volumeKg)) · \(item.summary.completedSets) sets")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            if prs > 0 {
+                Label("\(prs)", systemImage: "trophy.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.yellow.opacity(0.15), in: Capsule())
+                    .accessibilityLabel("\(prs) personal records")
+            }
         }
     }
 }

@@ -135,6 +135,17 @@ extension AppDatabase {
             .values(in: writer)
     }
 
+    /// PRs per workout (history badges), kept current.
+    public func observeRecordCounts() -> some AsyncSequence<[String: Int], any Error> {
+        ValueObservation.tracking { db in
+            Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: """
+                SELECT session_id, COUNT(*) AS n FROM personal_record GROUP BY session_id
+                """).map { (row: Row) -> (String, Int) in (row["session_id"], row["n"]) })
+        }
+        .removeDuplicates()
+        .values(in: writer)
+    }
+
     /// Every PR of one exercise, newest first.
     public func records(exerciseID: String) async throws -> [RecordLine] {
         try await writer.read { db in

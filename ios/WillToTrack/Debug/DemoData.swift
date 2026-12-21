@@ -104,6 +104,13 @@ enum DemoMode {
                                                         plan: CardioPlan.Preset.norwegian4x4.plan))
         try? await db.saveCardioTemplate(CardioTemplate(name: CardioPlan.Preset.zone2.name, plan: CardioPlan.Preset.zone2.plan))
         await app.refreshDailyMetrics(force: true)
+        // `-workout`: open a workout in progress (logger screenshots), two sets ticked.
+        if ProcessInfo.processInfo.arguments.contains("-workout"), let id = routineIDs.first {
+            await app.workout.startRoutine(id)
+            if let workout = try? await db.activeWorkout() {
+                for set in workout.entries.first?.sets.prefix(2) ?? [] { _ = try? await db.completeSet(id: set.id) }
+            }
+        }
     }
 }
 

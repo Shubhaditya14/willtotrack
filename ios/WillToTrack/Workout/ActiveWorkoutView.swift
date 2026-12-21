@@ -149,11 +149,15 @@ private struct WorkoutStatsHeader: View {
     }
 
     private func stat(_ title: String, @ViewBuilder value: () -> some View) -> some View {
-        VStack(spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            value().font(.headline)
+        VStack(spacing: 3) {
+            Eyebrow(title)
+            value()
+                .font(.metric(20))
+                .monospacedDigit()
+                .contentTransition(.numericText())
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 2)
     }
 }
 
@@ -201,10 +205,13 @@ private struct ExerciseSection: View {
             ExerciseThumbnail(file: entry.exercise.thumbnail)
             Button(action: showDetail) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.exercise.name)
-                        .font(.headline)
-                        .foregroundStyle(.tint)
-                        .multilineTextAlignment(.leading)
+                    HStack(spacing: 4) {
+                        Text(entry.exercise.name)
+                            .font(.headline)
+                            .foregroundStyle(Color.primary)   // headers dim .primary; this stays full strength
+                            .multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+                    }
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)

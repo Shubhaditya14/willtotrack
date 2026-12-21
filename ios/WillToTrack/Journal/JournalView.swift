@@ -124,8 +124,8 @@ struct JournalItemRow: View {
         switch item.kind {
         case .bool:
             HStack(spacing: 12) {
-                choice("No", selected: entry?.valueBool == false) { save(bool: false) }
-                choice("Yes", selected: entry?.valueBool == true) { save(bool: true) }
+                choice("No", selected: entry?.valueBool == false, tint: .gray) { save(bool: false) }
+                choice("Yes", selected: entry?.valueBool == true, tint: .green) { save(bool: true) }
             }
         case .rating:
             HStack(spacing: 10) {
@@ -147,7 +147,7 @@ struct JournalItemRow: View {
             let step = item.unit?.lowercased() == "ml" ? 250.0 : 1.0
             HStack(spacing: 16) {
                 stepButton("minus") { save(num: max((entry?.valueNum ?? 0) - step, 0)) }
-                Text(entry?.valueNum.map { "\(WorkoutFormat.number($0)) \(item.unit ?? "")" } ?? "–")
+                Text(entry?.valueNum.map { "\(WorkoutFormat.number($0)) \(Self.unit(item.unit, for: $0))" } ?? "–")
                     .font(.title2.weight(.semibold).monospacedDigit())
                     .frame(maxWidth: .infinity)
                 stepButton("plus") { save(num: (entry?.valueNum ?? 0) + step) }
@@ -176,14 +176,20 @@ struct JournalItemRow: View {
         }
     }
 
-    private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    /// "1 drink", "2 drinks" (units are typed as plurals).
+    static func unit(_ unit: String?, for value: Double) -> String {
+        guard let unit else { return "" }
+        return value == 1 && unit.count > 1 && unit.hasSuffix("s") ? String(unit.dropLast()) : unit
+    }
+
+    private func choice(_ title: String, selected: Bool, tint: Color, action: @escaping () -> Void) -> some View {
         Button {
             if selected { clear() } else { action() }
         } label: {
             Text(title)
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: Capsule())
+                .background(selected ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: Capsule())
                 .foregroundStyle(selected ? .white : .primary)
         }
         .buttonStyle(.borderless)

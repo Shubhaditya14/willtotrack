@@ -14,10 +14,12 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Picker("Default rest timer", selection: Binding(
+                    Picker(selection: Binding(
                         get: { app.workout.defaultRest },
                         set: { seconds in Task { await app.workout.setDefaultRest(seconds) } })) {
                         ForEach(RestTime.choices, id: \.self) { Text(WorkoutFormat.rest($0)).tag($0) }
+                    } label: {
+                        IconLabel(title: "Default rest timer", systemName: "timer", tint: .orange)
                     }
                 } header: {
                     Text("Workouts")
@@ -26,7 +28,7 @@ struct SettingsView: View {
                          + "from its ⋯ menu during a workout.")
                 }
                 Section {
-                    Picker("Biological sex", selection: Binding(
+                    Picker(selection: Binding(
                         get: { sex },
                         set: { value in
                             sex = value
@@ -35,15 +37,19 @@ struct SettingsView: View {
                         Text("Not set").tag(String?.none)
                         Text("Male").tag(Optional("male"))
                         Text("Female").tag(Optional("female"))
+                    } label: {
+                        IconLabel(title: "Biological sex", systemName: "person.fill", tint: .blue)
                     }
                     if let birthDay, let date = JournalDay.interval(birthDay)?.start {
-                        DatePicker("Date of birth", selection: Binding(
+                        DatePicker(selection: Binding(
                             get: { date },
-                            set: { setBirthDay(JournalDay.string($0)) }), in: ...Date(), displayedComponents: .date)
+                            set: { setBirthDay(JournalDay.string($0)) }), in: ...Date(), displayedComponents: .date) {
+                            IconLabel(title: "Date of birth", systemName: "birthday.cake.fill", tint: .pink)
+                        }
                     } else {
                         Button("Add date of birth") { setBirthDay("2000-01-01") }
                     }
-                    LabeledContent("Bodyweight") {
+                    LabeledContent {
                         TextField("kg", value: Binding(
                             get: { bodyweight },
                             set: { value in
@@ -52,6 +58,8 @@ struct SettingsView: View {
                             }), format: .number.precision(.fractionLength(0...1)))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
+                    } label: {
+                        IconLabel(title: "Bodyweight", systemName: "scalemass.fill", tint: .green)
                     }
                     Button("Fill from Apple Health") {
                         Task {
@@ -80,7 +88,7 @@ struct SettingsView: View {
                     NavigationLink {
                         HeartRateZonesView()
                     } label: {
-                        Label("Heart rate zones", systemImage: "heart.circle")
+                        IconLabel(title: "Heart rate zones", systemName: "heart.fill", tint: .red)
                     }
                 }
                 Section("Exercise library") {
@@ -94,11 +102,14 @@ struct SettingsView: View {
                     NavigationLink {
                         ExportView()
                     } label: {
-                        Label("Export data", systemImage: "square.and.arrow.up.on.square")
+                        IconLabel(title: "Export data", systemName: "square.and.arrow.up", tint: .blue,
+                                  subtitle: "Every table as CSV and JSON")
                     }
                 }
                 Section {
-                    NavigationLink("Attributions") { AttributionsView() }
+                    NavigationLink { AttributionsView() } label: {
+                        IconLabel(title: "Attributions", systemName: "info", tint: .gray)
+                    }
                 }
             }
             .navigationTitle("Settings")
